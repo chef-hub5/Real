@@ -189,6 +189,8 @@ function routeRequest_(data) {
       return sendTenantReminder_(data);
     case "createTenantPortalLink":
       return createTenantPortalLink_(data);
+    case "emailTenantPortalLink":
+      return emailTenantPortalLink_(data);
     case "revokeTenantPortalLink":
       return revokeTenantPortalLink_(data);
     case "loadTenantPortal":
@@ -1140,11 +1142,48 @@ function createTenantPortalLink_(data) {
     return {
       ok: true,
       token: token,
-      expiresAt: new Date(expiresAt).toISOString()
+      expiresAt: new Date(expiresAt).toISOString(),
+      tenantPhone: String(tenantMatches[0][7] || "")
     };
   } finally {
     lock.releaseLock();
   }
+}
+
+function emailTenantPortalLink_(data) {
+  const session = requireLandlordSession_(data);
+  const token = String(data.portalToken || "");
+  const link = verifyTenantPortalToken_(token);
+  if (link.accountId !== session.user.id) {
+    throw new Error("This tenant portal link does not belong to your Landlord workspace.");
+  }
+
+  const portalUrl = String(data.portalUrl || "").trim();
+  const originMatch = portalUrl.match(/^(https?:\/\/[^/?#]+)/i);
+  const urlTokenMatch = portalUrl.match(/[?&]tenant_access=([a-f0-9]{96})(?:[&#]|$)/i);
+  if (!originMatch || configuredOrigins_().indexOf(originMatch[1]) === -1 ||
+      !urlTokenMatch || urlTokenMatch[1] !== token) {
+    throw new Error("The tenant portal URL is invalid or does not match this link.");
+  }
+
+  const workspace = readWorkspace_(workspaceSpreadsheet_(session.user.id));
+  const tenantMatches = workspace.tenants.filter(function(tenant) {
+    return String(tenant[1] || "").trim().toLowerCase() === link.tenantEmail;
+  });
+  if (tenantMatches.length !== 1) {
+    throw new Error("This tenant profile is no longer available. Generate a new portal link after checking the tenant profile.");
+  }
+
+  MailApp.sendEmail({
+    to: link.tenantEmail,
+    subject: "Your Clasten Homes tenant portal access",
+    body: "Hello " + String(tenantMatches[0][0] || "there") + ",\n\n" +
+      "Your landlord has shared your Clasten Homes tenant portal. Open this link to view your rental information, payment history, shared documents, and maintenance requests:\n\n" +
+      portalUrl +
+      "\n\nNo password or code is needed. This link expires in " + TENANT_PORTAL_LINK_DAYS +
+      " days. Please keep it private."
+  });
+  return { ok: true, email: link.tenantEmail };
 }
 
 function revokeTenantPortalLink_(data) {

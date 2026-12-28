@@ -58,6 +58,7 @@
     .public-nav-links { display:flex; align-items:center; gap:12px; }
     .public-nav-links #publicSubscribeButton { white-space:nowrap; }
     .public-nav-links > .primary-btn { white-space:nowrap; }
+    .public-mobile-menu { display:none; }
     .public-link { border:0; background:none; padding:9px 12px; color:#4e5a80; font-size:13px; font-weight:750; }
     .public-main { max-width:1200px; margin:auto; padding:0 24px 70px; }
     .public-hero { display:grid; grid-template-columns:1.04fr .96fr; gap:48px; align-items:center; min-height:510px; padding:56px 0 42px; }
@@ -151,6 +152,29 @@
     .sidebar-signout:hover { background:#ffffff15; color:#fff; }
     @media (max-width:760px) {
       .public-nav { padding:0 16px; }
+      .public-nav { position:relative; }
+      .public-mobile-menu { display:grid; flex:0 0 auto; }
+      .public-nav-links {
+        display:none;
+        position:absolute;
+        top:calc(100% + 4px);
+        right:12px;
+        z-index:30;
+        width:min(260px,calc(100vw - 24px));
+        padding:10px;
+        align-items:stretch;
+        flex-direction:column;
+        gap:6px;
+        border:1px solid var(--line);
+        border-radius:10px;
+        background:#fff;
+        box-shadow:0 16px 36px rgba(16,24,79,.18);
+      }
+      .public-nav-links.open { display:flex; }
+      .public-nav-links > * { width:100%; justify-content:center; }
+      .public-nav-links .public-link { padding:10px; font-size:13px; }
+      .public-nav-links .primary-btn,
+      .public-nav-links .secondary-btn { height:38px; font-size:12px; }
       .public-hero { grid-template-columns:1fr; gap:24px; padding-top:42px; }
       .hero-art { min-height:270px; }
       .public-features,.public-pricing { grid-template-columns:1fr; }
@@ -161,24 +185,14 @@
       .public-section-head { display:block; }
       .public-section-head p { margin-top:9px; }
       .billing-controls { flex-wrap:wrap; }
-      .public-nav-links { gap:3px; }
-      .public-nav-links .public-link { padding:8px; }
     }
     @media (max-width:520px) {
       .public-nav { height:68px; gap:8px; }
-      .public-nav-links { gap:5px; }
-      .public-nav-links [data-scroll="features"],
-      .public-nav-links [data-scroll="contact"],
-      .public-nav-links [data-scroll="faq"] { display:none; }
-      .public-nav-links .public-link { padding:7px 4px; font-size:11px; }
-      .public-nav-links .primary-btn { height:36px; padding:0 9px; font-size:11px; white-space:nowrap; }
     }
     @media (max-width:440px) {
       .public-brand { gap:6px; font-size:16px; }
       .public-brand .brand-mark { width:32px; height:32px; }
       .public-brand .public-brand-name { font-size:16px; }
-      .public-nav-links [data-scroll="pricing"] { display:none; }
-      .public-nav-links [data-auth="signin"] { display:none; }
     }
     @media (max-width:360px) {
       .public-nav { padding:0 10px; }
@@ -197,6 +211,7 @@
       scrollbar-width:thin;
     }
     .sidebar [hidden] { display:none !important; }
+    #whatsappTenantLink[hidden], #whatsappLinkHint[hidden] { display:none !important; }
     .brand {
       display: flex;
       align-items: center;
@@ -619,7 +634,10 @@
   <div class="public-shell" id="publicShell">
     <header class="public-nav">
       <a class="public-brand" href="#" style="text-decoration:none" aria-label="Clasten Homes"><span class="brand-mark"><img src="logo%202.png" alt=""></span><span class="public-brand-name" aria-hidden="true">Lasten Homes</span></a>
-      <nav class="public-nav-links" aria-label="Public navigation">
+      <button class="icon-btn public-mobile-menu" id="publicMenuBtn" type="button" aria-label="Open website menu" aria-expanded="false" aria-controls="publicNavLinks">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <nav class="public-nav-links" id="publicNavLinks" aria-label="Public navigation">
         <button class="public-link" data-scroll="features">Features</button>
         <button class="public-link" data-scroll="pricing">Pricing</button>
         <button class="public-link" data-scroll="faq">FAQs</button>
@@ -838,7 +856,7 @@
           <div class="card portal-card">
             <div id="tenantLogin" class="portal-login-layout">
               <div class="portal-welcome"><div class="brand"><div class="brand-mark"><img src="logo%202.png" alt=""></div><div class="brand-copy">Clasten Homes<small style="color:#d8e6ff">TENANT PORTAL</small></div></div><div><h2>Your home, all in one place.</h2><p>Stay on top of rent, documents, and maintenance requests with your personal tenant space.</p></div><small style="color:#d1dcff">Simple, secure access to your rental details.</small></div>
-              <form class="portal-login-form" id="tenantLinkForm"><div class="eyebrow">Landlord controls</div><h2>Share a tenant portal link</h2><p>Enter the email address on the tenant’s profile. The link opens their portal without a password or code.</p><div class="field"><label for="tenantLinkEmail">Tenant email address</label><input id="tenantLinkEmail" type="email" autocomplete="email" required placeholder="tenant@example.com"></div><div class="portal-message" id="tenantLinkMessage" role="alert"></div><button class="primary-btn" type="submit" style="width:100%;justify-content:center">Generate access link</button><button class="secondary-btn" id="revokeTenantLink" type="button" style="width:100%;justify-content:center;margin-top:8px">Revoke existing link</button><p style="font-size:10px;margin:14px 0 0">Anyone with the link can access this tenant’s portal until it expires in 90 days or you revoke it. Generating a new link revokes the previous one.</p><div id="tenantLinkResult" hidden style="margin-top:16px"><div class="field"><label for="tenantAccessLink">Tenant access link</label><input id="tenantAccessLink" type="url" readonly></div><p id="tenantLinkExpiry" style="font-size:10px;color:var(--muted)"></p><div class="portal-action-row" style="flex-wrap:wrap;gap:8px"><button class="secondary-btn" id="copyTenantLink" type="button">Copy link</button><a class="secondary-btn" id="emailTenantLink" href="#">Email link</a><a class="secondary-btn" id="whatsappTenantLink" href="#" target="_blank" rel="noopener">Share on WhatsApp</a></div></div></form>
+              <form class="portal-login-form" id="tenantLinkForm"><div class="eyebrow">Landlord controls</div><h2>Share a tenant portal link</h2><p>Enter the email address on the tenant’s profile. The link opens their portal without a password or code.</p><div class="field"><label for="tenantLinkEmail">Tenant email address</label><input id="tenantLinkEmail" type="email" autocomplete="email" required placeholder="tenant@example.com"></div><div class="portal-message" id="tenantLinkMessage" role="alert"></div><button class="primary-btn" type="submit" style="width:100%;justify-content:center">Generate access link</button><button class="secondary-btn" id="revokeTenantLink" type="button" style="width:100%;justify-content:center;margin-top:8px">Revoke existing link</button><p style="font-size:10px;margin:14px 0 0">Anyone with the link can access this tenant’s portal until it expires in 90 days or you revoke it. Generating a new link revokes the previous one.</p><div id="tenantLinkResult" hidden style="margin-top:16px"><div class="field"><label for="tenantAccessLink">Tenant access link</label><input id="tenantAccessLink" type="url" readonly></div><p id="tenantLinkExpiry" style="font-size:10px;color:var(--muted)"></p><div class="portal-action-row" style="flex-wrap:wrap;gap:8px"><button class="secondary-btn" id="copyTenantLink" type="button">Copy link</button><button class="secondary-btn" id="emailTenantLink" type="button">Email tenant link</button><a class="secondary-btn" id="whatsappTenantLink" href="#" target="_blank" rel="noopener">Open tenant chat on WhatsApp</a></div><p id="whatsappLinkHint" hidden style="font-size:10px;color:var(--muted)">Add the tenant’s phone number (include country code; Nigerian local numbers are also supported) to enable direct WhatsApp chat.</p></div></form>
             </div>
             <div id="tenantPortalDashboard" style="display:none">
               <div class="portal-user-head"><div class="portal-user-title"><div class="avatar" id="portalAvatar">TN</div><div><div class="eyebrow">Tenant portal</div><h2 id="portalWelcomeName" style="font-size:18px;margin:4px 0">Welcome</h2><div class="property-address" id="portalPropertyLabel"></div></div></div><button class="secondary-btn" id="tenantLogout">Sign out</button></div>
@@ -933,9 +951,15 @@
   <script>
     const parseJSON = (value, fallback) => { try { return JSON.parse(value) || fallback; } catch (_) { return fallback; } };
     const accounts = [];
-    let tenantAccessToken = new URLSearchParams(location.search).get("tenant_access") || "";
+    const TENANT_PORTAL_SESSION_KEY = "clasten_tenant_portal_access_token";
+    const tenantTokenFromUrl = new URLSearchParams(location.search).get("tenant_access") || "";
+    let tenantAccessToken = tenantTokenFromUrl ||
+      sessionStorage.getItem(TENANT_PORTAL_SESSION_KEY) || "";
     let tenantPortalAccess = null;
-    if (tenantAccessToken) history.replaceState(null,"",location.pathname + location.hash);
+    if (tenantTokenFromUrl) {
+      sessionStorage.setItem(TENANT_PORTAL_SESSION_KEY,tenantTokenFromUrl);
+      history.replaceState(null,"",location.pathname + location.hash);
+    }
     const storedAuthSession = parseJSON(sessionStorage.getItem("keyflow_auth_session"), null);
     const hasWorkspaceAccount = account => {
       const status = account?.subscription?.status;
@@ -2104,6 +2128,30 @@
       if (switchButton) openPublicAuth(switchButton.dataset.auth);
     });
     document.querySelectorAll("[data-scroll]").forEach(button => button.addEventListener("click",() => document.getElementById(button.dataset.scroll).scrollIntoView({behavior:"smooth"})));
+    const publicMenuButton = document.getElementById("publicMenuBtn");
+    const publicNavigation = document.getElementById("publicNavLinks");
+    function closePublicMenu() {
+      publicNavigation.classList.remove("open");
+      publicMenuButton.setAttribute("aria-expanded","false");
+      publicMenuButton.setAttribute("aria-label","Open website menu");
+    }
+    publicMenuButton.addEventListener("click",() => {
+      const isOpen = publicNavigation.classList.toggle("open");
+      publicMenuButton.setAttribute("aria-expanded",String(isOpen));
+      publicMenuButton.setAttribute("aria-label",isOpen ? "Close website menu" : "Open website menu");
+    });
+    publicNavigation.addEventListener("click",event => {
+      if (event.target.closest("button,a")) closePublicMenu();
+    });
+    document.addEventListener("click",event => {
+      if (!publicNavigation.contains(event.target) && !publicMenuButton.contains(event.target)) closePublicMenu();
+    });
+    document.addEventListener("keydown",event => {
+      if (event.key === "Escape") closePublicMenu();
+    });
+    window.addEventListener("resize",() => {
+      if (window.innerWidth > 760) closePublicMenu();
+    });
     document.querySelectorAll("[data-inquiry]").forEach(button => button.addEventListener("click",() => openInquiry(button.dataset.inquiry)));
     document.querySelectorAll("[data-plan]").forEach(button => button.addEventListener("click",() => {
       if (!planConfigReady) return;
@@ -2168,7 +2216,13 @@
     if (tenantAccessToken) {
       document.body.classList.add("auth-checking");
       document.getElementById("publicShell").hidden = true;
-      openTenantPortalFromLink(tenantAccessToken).catch(showTenantPortalLinkError);
+      openTenantPortalFromLink(tenantAccessToken).catch(error => {
+        if (/tenant portal link is invalid or has expired/i.test(String(error?.message || ""))) {
+          sessionStorage.removeItem(TENANT_PORTAL_SESSION_KEY);
+          tenantAccessToken = "";
+        }
+        showTenantPortalLinkError(error);
+      });
     } else if (storedAuthSession?.token) {
       document.body.classList.add("auth-checking");
       callAppsScript("verifySession",{token:storedAuthSession.token}).then(result => {
@@ -2906,12 +2960,26 @@
       document.getElementById("tenantProfileEmail").value = tenant[1] || "";
       document.getElementById("tenantProfilePhone").value = tenant[7] || "";
     }
+    let generatedTenantPortalShare = null;
+    function normalizeTenantWhatsAppPhone(value) {
+      let digits = String(value || "").replace(/\D/g,"");
+      if (digits.charAt(0) === "0") digits = "234" + digits.slice(1);
+      return digits.length >= 8 && digits.length <= 15 ? digits : "";
+    }
+    document.getElementById("tenantLinkEmail").addEventListener("input",event => {
+      if (generatedTenantPortalShare &&
+          event.currentTarget.value.trim().toLowerCase() !== generatedTenantPortalShare.email) {
+        generatedTenantPortalShare = null;
+        document.getElementById("tenantLinkResult").hidden = true;
+      }
+    });
     document.getElementById("tenantLinkForm").addEventListener("submit",async event => {
       event.preventDefault();
       const message = document.getElementById("tenantLinkMessage");
       const email = document.getElementById("tenantLinkEmail").value.trim().toLowerCase();
       const output = document.getElementById("tenantLinkResult");
       message.textContent = "";
+      generatedTenantPortalShare = null;
       output.hidden = true;
       if (!activeAccount || activeAccount.accountType !== "landlord") {
         message.textContent = "Sign in to a Landlord workspace to generate tenant access links.";
@@ -2933,16 +3001,49 @@
         document.getElementById("tenantLinkExpiry").textContent =
           `This link expires ${formatDateDisplay(expiry)}. Generating another link for this email revokes this one.`;
         const messageText = `Your Clasten Homes tenant portal link: ${link}`;
-        const emailUrl = new URL(`mailto:${encodeURIComponent(email)}`);
-        emailUrl.searchParams.set("subject","Your tenant portal access");
-        emailUrl.searchParams.set("body",`Hello,\n\nUse this link to open your tenant portal. No password or code is needed:\n${link}\n\nThis link expires ${formatDateDisplay(expiry)}.`);
-        document.getElementById("emailTenantLink").href = emailUrl.href;
-        document.getElementById("whatsappTenantLink").href =
-          `https://wa.me/?text=${encodeURIComponent(messageText)}`;
+        generatedTenantPortalShare = {token:result.token,url:link,email:email};
+        const whatsappLink = document.getElementById("whatsappTenantLink");
+        const whatsappPhone = normalizeTenantWhatsAppPhone(result.tenantPhone);
+        whatsappLink.hidden = !whatsappPhone;
+        if (whatsappPhone) {
+          whatsappLink.href = `https://wa.me/${whatsappPhone}?text=${encodeURIComponent(messageText)}`;
+        } else {
+          whatsappLink.removeAttribute("href");
+        }
+        document.getElementById("whatsappLinkHint").hidden = Boolean(whatsappPhone);
         output.hidden = false;
         showToast("Tenant portal link generated.");
       } catch (error) {
         message.textContent = error.message || "Could not generate the tenant portal link.";
+      } finally {
+        button.disabled = false;
+        button.textContent = originalLabel;
+      }
+    });
+    document.getElementById("emailTenantLink").addEventListener("click",async event => {
+      const button = event.currentTarget;
+      const message = document.getElementById("tenantLinkMessage");
+      const share = generatedTenantPortalShare;
+      message.textContent = "";
+      if (!share) {
+        message.textContent = "Generate a tenant portal link before emailing it.";
+        return;
+      }
+      button.disabled = true;
+      const originalLabel = button.textContent;
+      button.textContent = "Sending...";
+      try {
+        const authSession = parseJSON(sessionStorage.getItem("keyflow_auth_session"),null);
+        if (!authSession?.token) throw new Error("Sign in again before emailing a tenant portal link.");
+        const result = await callAppsScript("emailTenantPortalLink",{
+          token:authSession.token,
+          portalToken:share.token,
+          portalUrl:share.url
+        });
+        message.textContent = `Tenant portal link emailed to ${result.email}.`;
+        showToast("Tenant portal link emailed.");
+      } catch (error) {
+        message.textContent = `The link was generated, but email could not be sent: ${error.message || "Please try again."}`;
       } finally {
         button.disabled = false;
         button.textContent = originalLabel;
@@ -2966,6 +3067,7 @@
         const authSession = parseJSON(sessionStorage.getItem("keyflow_auth_session"),null);
         if (!authSession?.token) throw new Error("Sign in again before revoking a tenant link.");
         const result = await callAppsScript("revokeTenantPortalLink",{token:authSession.token,email:email});
+        generatedTenantPortalShare = null;
         document.getElementById("tenantLinkResult").hidden = true;
         message.textContent = result.revoked
           ? "The tenant portal link has been revoked."
@@ -2986,6 +3088,7 @@
     });
     document.getElementById("tenantLogout").addEventListener("click",() => {
       if (tenantAccessToken) {
+        sessionStorage.removeItem(TENANT_PORTAL_SESSION_KEY);
         tenantAccessToken = "";
         clearTimeout(tenantPortalRefreshTimer);
         tenantPortalAccess = null;
