@@ -1303,6 +1303,11 @@ function submitTenantMaintenance_(data) {
   if (!title || title.length > 200 || details.length > 2000) {
     throw new Error("Enter a request title and details no longer than 2,000 characters.");
   }
+  const landlord = userById_(link.accountId);
+  if (!landlord) throw new Error("The landlord account for this portal is no longer available.");
+  const landlordUser = publicUser_(landlord.row);
+  let requestRecord;
+  let tenantEmail = "";
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -1320,10 +1325,33 @@ function submitTenantMaintenance_(data) {
       "Request", "Property", "Priority", "Tenant", "Status", "Submitted", "Details"
     ]);
     sheet.appendRow(record);
-    return { ok: true, request: record };
+    requestRecord = record;
+    tenantEmail = String(target.row[1] || "").trim().toLowerCase();
   } finally {
     lock.releaseLock();
   }
+
+  const warnings = [];
+  const subjectTitle = String(requestRecord[0] || "").replace(/[\r\n]+/g, " ").slice(0, 120);
+  const subject = "Clasten Homes maintenance request: " + subjectTitle;
+  const body = "A maintenance request was submitted in Clasten Homes.\n\n" +
+    "Tenant: " + requestRecord[3] +
+    "\nProperty: " + requestRecord[1] +
+    "\nRequest: " + requestRecord[0] +
+    "\nStatus: " + requestRecord[4] +
+    "\nSubmitted: " + requestRecord[5] +
+    "\n\nDetails:\n" + requestRecord[6];
+  if (landlordUser.email) {
+    sendEmailSafely_(landlordUser.email, subject, body, warnings);
+  } else {
+    warnings.push("The landlord account has no email address for maintenance notifications.");
+  }
+  if (!tenantEmail) {
+    warnings.push("The tenant profile has no email address for maintenance notifications.");
+  } else if (tenantEmail !== String(landlordUser.email || "").trim().toLowerCase()) {
+    sendEmailSafely_(tenantEmail, "Copy of your Clasten Homes maintenance request", body, warnings);
+  }
+  return { ok: true, request: requestRecord, notificationWarnings: warnings };
 }
 
 function enforceQuota_(metricLabel, current, limit, existing) {
@@ -1407,11 +1435,45 @@ function uploadPropertyImage_(data) {
   return storeWorkspaceFile_(session, data, "image");
 }
 
+function workspaceUploadMimeType_(fileName, mimeType) {
+  let provided = String(mimeType || "").trim().toLowerCase();
+  if (provided === "image/jpg" || provided === "image/pjpeg") provided = "image/jpeg";
+  if (provided && provided !== "application/octet-stream") return provided;
+  const extension = String(fileName || "").split(".").pop().toLowerCase();
+  return ({
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    gif: "image/gif",
+    webp: "image/webp",
+    pdf: "application/pdf",
+    doc: "application/msword",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    odt: "application/vnd.oasis.opendocument.text",
+    rtf: "application/rtf",
+    txt: "text/plain"
+  })[extension] || provided || "application/octet-stream";
+}
+
+function workspaceImageBytesMatchMimeType_(bytes, mimeType) {
+  const byte = function(index) { return bytes[index] & 0xff; };
+  if (mimeType === "image/jpeg") return bytes.length >= 3 && byte(0) === 0xff && byte(1) === 0xd8 && byte(2) === 0xff;
+  if (mimeType === "image/png") return bytes.length >= 8 &&
+    [137, 80, 78, 71, 13, 10, 26, 10].every(function(value, index) { return byte(index) === value; });
+  if (mimeType === "image/gif") return bytes.length >= 6 &&
+    (String.fromCharCode.apply(null, bytes.slice(0, 6)) === "GIF89a" ||
+     String.fromCharCode.apply(null, bytes.slice(0, 6)) === "GIF87a");
+  if (mimeType === "image/webp") return bytes.length >= 12 &&
+    String.fromCharCode.apply(null, bytes.slice(0, 4)) === "RIFF" &&
+    String.fromCharCode.apply(null, bytes.slice(8, 12)) === "WEBP";
+  return false;
+}
+
 function storeWorkspaceFile_(session, data, fileType) {
   const fileName = String(data.fileName || "")
     .replace(/[\\/\u0000-\u001f]/g, "_")
     .trim();
-  const mimeType = String(data.mimeType || "application/octet-stream");
+  const mimeType = workspaceUploadMimeType_(fileName, data.mimeType);
   const encoded = String(data.fileData || "");
   const maxEncodedLength = Math.ceil(MAX_DOCUMENT_UPLOAD_BYTES / 3) * 4;
   if (!fileName || fileName.length > 255) {
@@ -1434,6 +1496,9 @@ function storeWorkspaceFile_(session, data, fileType) {
   }
   if (!bytes.length || bytes.length > MAX_DOCUMENT_UPLOAD_BYTES) {
     throw new Error("The selected document is empty or larger than 5 MB.");
+  }
+  if (fileType === "image" && !workspaceImageBytesMatchMimeType_(bytes, mimeType)) {
+    throw new Error("The selected image contents do not match its file type. Choose a valid JPEG, PNG, GIF, or WebP image.");
   }
   if (!session.user.email) throw new Error("Your account email is missing. Update your account before uploading documents.");
 

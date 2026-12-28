@@ -1088,6 +1088,18 @@
     const formatDocumentSize = bytes => bytes < 1024 * 1024
       ? `${Math.max(1,Math.round(bytes / 1024))} KB`
       : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    function uploadFileMimeType(file) {
+      let fileType = String(file.type || "").trim().toLowerCase();
+      if (fileType === "image/jpg" || fileType === "image/pjpeg") fileType = "image/jpeg";
+      if (fileType && fileType !== "application/octet-stream") return fileType;
+      const extension = String(file.name || "").split(".").pop().toLowerCase();
+      return ({
+        jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",
+        pdf:"application/pdf",doc:"application/msword",
+        docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        odt:"application/vnd.oasis.opendocument.text",rtf:"application/rtf",txt:"text/plain"
+      })[extension] || fileType || "application/octet-stream";
+    }
     function readFileAsBase64(file) {
       return new Promise((resolve,reject) => {
         const reader = new FileReader();
@@ -1108,7 +1120,7 @@
       return callAppsScript(action,{
         token:authSession.token,
         fileName:file.name,
-        mimeType:file.type || "application/octet-stream",
+        mimeType:uploadFileMimeType(file),
         fileData:fileData
       });
     }
@@ -3006,7 +3018,10 @@
         form.reset();
         renderTenantPortal();
         switchPortalPanel("portalMaintenance");
-        showToast("Maintenance request submitted.");
+        const warnings = Array.isArray(result.notificationWarnings) ? result.notificationWarnings : [];
+        showToast(warnings.length
+          ? `Request submitted. Email notification issue: ${warnings.join(" ")}`
+          : "Maintenance request sent to your landlord and a copy sent to your email.");
       } catch (error) {
         showToast(error.message || "Could not submit the maintenance request.");
       } finally {
@@ -3267,8 +3282,9 @@
             !canSaveWithinPlanLimit("units",totalUnits,"units",existingUnits)) return;
         const imageFile = document.getElementById("f6").files[0];
         if (imageFile) {
+          const imageMimeType = uploadFileMimeType(imageFile);
           if (!imageFile.size || imageFile.size > MAX_DOCUMENT_UPLOAD_BYTES ||
-              !["image/jpeg","image/png","image/gif","image/webp"].includes(imageFile.type)) {
+              !["image/jpeg","image/png","image/gif","image/webp"].includes(imageMimeType)) {
             showToast("Choose a JPEG, PNG, GIF, or WebP image no larger than 5 MB.");
             return;
           }
