@@ -39,7 +39,17 @@
     .app { display:none; }
     body.app-open .app { display:block; }
     body.auth-checking .app { display:none !important; }
-    body.auth-checking::after { content:"Verifying your Clasten Homes session…"; position:fixed; inset:0; z-index:1000; display:grid; place-items:center; background:var(--cream); color:var(--navy); font-size:14px; font-weight:750; }
+    .session-verification { position:fixed; inset:0; z-index:1000; display:none; place-items:center; padding:24px; background:var(--cream); }
+    body.auth-checking .session-verification { display:grid; }
+    .session-verification-card { width:min(360px,100%); padding:25px; border:1px solid var(--line); border-radius:14px; background:var(--white); box-shadow:0 18px 48px rgba(16,24,79,.1); }
+    .session-verification-title { margin:0; color:var(--navy); font-size:15px; font-weight:800; }
+    .session-verification-caption { margin:7px 0 18px; color:var(--muted); font-size:12px; }
+    .session-progress-track { height:9px; overflow:hidden; border-radius:999px; background:var(--brand-soft); }
+    .session-progress-fill { width:1%; height:100%; border-radius:inherit; background:var(--brand-gradient); transition:width 40ms linear; }
+    .session-progress-percent { margin-top:9px; color:var(--brand); font-size:12px; font-weight:800; text-align:right; font-variant-numeric:tabular-nums; }
+    @media (prefers-reduced-motion:reduce) {
+      .session-progress-fill { transition:none; }
+    }
     .public-shell { min-height:100vh; background:var(--cream); }
     .public-nav { position:sticky; top:0; z-index:20; height:76px; padding:0 clamp(18px,6vw,84px); display:flex; align-items:center; justify-content:space-between; background:#fff; border-bottom:1px solid var(--line); }
     .public-brand { display:flex; align-items:center; gap:4px; color:var(--navy); font-size:19px; font-weight:850; letter-spacing:-.4px; }
@@ -631,6 +641,16 @@
   </style>
 </head>
 <body>
+  <div class="session-verification" id="sessionVerification" aria-hidden="true">
+    <div class="session-verification-card">
+      <p class="session-verification-title">Verifying your Clasten Homes session</p>
+      <p class="session-verification-caption">Please wait while we securely open your portal.</p>
+      <div class="session-progress-track" role="progressbar" aria-label="Session verification progress" aria-valuemin="1" aria-valuemax="100" aria-valuenow="1" id="sessionProgressBar">
+        <div class="session-progress-fill" id="sessionProgressFill"></div>
+      </div>
+      <div class="session-progress-percent" id="sessionProgressPercent">1%</div>
+    </div>
+  </div>
   <div class="public-shell" id="publicShell">
     <header class="public-nav">
       <a class="public-brand" href="#" style="text-decoration:none" aria-label="Clasten Homes"><span class="brand-mark"><img src="logo%202.png" alt=""></span><span class="public-brand-name" aria-hidden="true">Lasten Homes</span></a>
@@ -2207,6 +2227,58 @@
       sessionStorage.setItem("keyflow_billing_interval",billingInterval);
       renderPortalSubscription();
     }));
+    let sessionVerificationProgress = 1;
+    let sessionVerificationTimer = null;
+    const sessionVerificationOverlay = document.getElementById("sessionVerification");
+    const sessionProgressBar = document.getElementById("sessionProgressBar");
+    const sessionProgressFill = document.getElementById("sessionProgressFill");
+    const sessionProgressPercent = document.getElementById("sessionProgressPercent");
+    function updateSessionVerificationProgress(value) {
+      sessionVerificationProgress = value;
+      sessionProgressBar.setAttribute("aria-valuenow",String(value));
+      sessionProgressFill.style.width = value + "%";
+      sessionProgressPercent.textContent = value + "%";
+    }
+    function startSessionVerification() {
+      clearInterval(sessionVerificationTimer);
+      sessionVerificationTimer = null;
+      updateSessionVerificationProgress(1);
+      sessionVerificationOverlay.setAttribute("aria-hidden","false");
+      document.body.classList.add("auth-checking");
+      sessionVerificationTimer = setInterval(() => {
+        if (sessionVerificationProgress < 90) {
+          updateSessionVerificationProgress(sessionVerificationProgress + 1);
+        }
+        if (sessionVerificationProgress >= 90) {
+          clearInterval(sessionVerificationTimer);
+          sessionVerificationTimer = null;
+        }
+      },40);
+    }
+    function stopSessionVerification() {
+      clearInterval(sessionVerificationTimer);
+      sessionVerificationTimer = null;
+      document.body.classList.remove("auth-checking");
+      sessionVerificationOverlay.setAttribute("aria-hidden","true");
+    }
+    function completeSessionVerification() {
+      clearInterval(sessionVerificationTimer);
+      sessionVerificationTimer = null;
+      return new Promise(resolve => {
+        sessionVerificationTimer = setInterval(() => {
+          updateSessionVerificationProgress(Math.min(100,sessionVerificationProgress + 1));
+          if (sessionVerificationProgress === 100) {
+            clearInterval(sessionVerificationTimer);
+            sessionVerificationTimer = null;
+            setTimeout(() => {
+              document.body.classList.remove("auth-checking");
+              sessionVerificationOverlay.setAttribute("aria-hidden","true");
+              resolve();
+            },180);
+          }
+        },18);
+      });
+    }
     const authError = sessionStorage.getItem("keyflow_auth_error");
     if (authError && !tenantAccessToken) {
       sessionStorage.removeItem("keyflow_auth_error");
@@ -2214,7 +2286,7 @@
       showAuthMessage(authError);
     }
     if (tenantAccessToken) {
-      document.body.classList.add("auth-checking");
+      startSessionVerification();
       document.getElementById("publicShell").hidden = true;
       openTenantPortalFromLink(tenantAccessToken).catch(error => {
         if (/tenant portal link is invalid or has expired/i.test(String(error?.message || ""))) {
@@ -2224,11 +2296,12 @@
         showTenantPortalLinkError(error);
       });
     } else if (storedAuthSession?.token) {
-      document.body.classList.add("auth-checking");
+      startSessionVerification();
       callAppsScript("verifySession",{token:storedAuthSession.token}).then(result => {
         if (result.user.id !== storedAuthSession.id) throw new Error("This session does not match your account.");
         if (!hasWorkspaceAccount(result.user)) {
-          document.body.classList.remove("auth-checking","app-open");
+          stopSessionVerification();
+          document.body.classList.remove("app-open");
           document.getElementById("publicShell").hidden = false;
           sessionStorage.setItem("keyflow_pending_account",result.user.id);
           sessionStorage.setItem("keyflow_pending_owner",JSON.stringify({
@@ -2252,15 +2325,15 @@
         workspaceReadOnly = !hasPortalAccess(result.user);
         updateWorkspaceAccessUi();
         scheduleWorkspaceAccessCheck();
-        initializeWorkspaceSync(storedAuthSession.token).then(() => {
-          document.body.classList.remove("auth-checking");
+        initializeWorkspaceSync(storedAuthSession.token).then(async () => {
+          await completeSessionVerification();
           refreshMaintenanceNotifications();
         }).catch(error => {
-          document.body.classList.remove("auth-checking");
+          stopSessionVerification();
           showToast(error.message || "Could not load your workspace from Google Sheets.");
         });
       }).catch(error => {
-        document.body.classList.remove("auth-checking");
+        stopSessionVerification();
         if (error.message === "Your session has expired. Please sign in again.") {
           sessionStorage.removeItem("keyflow_auth_session");
           sessionStorage.setItem("keyflow_auth_error",error.message);
@@ -2296,11 +2369,11 @@
       workspaceReadOnly = false;
       document.getElementById("publicShell").hidden = true;
       document.body.classList.add("app-open","tenant-mode");
-      document.body.classList.remove("auth-checking");
       switchPortalPanel("portalHome");
       navigate("tenantPortal");
       renderTenantPortal();
       scheduleTenantPortalRefresh();
+      await completeSessionVerification();
     }
 
     function scheduleTenantPortalRefresh(delay=PORTAL_REFRESH_INTERVAL_MS) {
@@ -2342,8 +2415,9 @@
     }
 
     function showTenantPortalLinkError(error) {
+      stopSessionVerification();
       document.getElementById("publicShell").hidden = false;
-      document.body.classList.remove("auth-checking","app-open","tenant-mode");
+      document.body.classList.remove("app-open","tenant-mode");
       document.getElementById("publicAuthTitle").textContent = "Tenant portal link unavailable";
       publicAuthBody.innerHTML = `<div class="checkout-summary"><strong>This link could not be opened.</strong><span>${escapeHtml(error?.message || "It may have expired or been revoked. Ask your landlord to generate a new link.")}</span></div><button class="primary-btn" type="button" id="closeTenantLinkError">Close</button>`;
       document.getElementById("closeTenantLinkError").addEventListener("click",closePublicAuth);
