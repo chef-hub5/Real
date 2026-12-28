@@ -2244,13 +2244,16 @@
       tenantPortalRefreshInFlight = true;
       try {
         const result = await callAppsScript("loadTenantMaintenance",{token:token});
-        if (!Array.isArray(result.maintenance)) {
-          throw new Error("The tenant portal returned incomplete maintenance data.");
+        if (!Array.isArray(result.maintenance) || !Array.isArray(result.documents)) {
+          throw new Error("The tenant portal returned incomplete maintenance or document data.");
         }
         if (tenantPortalAccess?.token !== token) return;
         maintenance = result.maintenance;
+        documents = result.documents;
         tenantPortalAccess.maintenance = result.maintenance;
+        tenantPortalAccess.documents = result.documents;
         document.getElementById("tenantPortalRefreshStatus").textContent = "";
+        renderTenantDocuments(currentTenant());
         renderTenantMaintenance(currentTenant());
       } catch (error) {
         if (tenantPortalAccess?.token === token) {
@@ -2836,6 +2839,14 @@
       }
     }
     updateShellProfile();
+    function renderTenantDocuments(tenant) {
+      const tenantDocuments = documents.filter(doc =>
+        String(doc[6] || "").trim().toLowerCase() === String(tenant?.[1] || "").trim().toLowerCase()
+      );
+      document.getElementById("tenantDocumentList").innerHTML = tenantDocuments.length
+        ? tenantDocuments.map(doc => `<div class="portal-doc"><div><strong>${escapeHtml(doc[0])}</strong><small>${escapeHtml(doc[3] || "Document")}</small></div>${doc[4] ? `<a class="link-btn" href="${escapeHtml(doc[4])}" target="_blank" rel="noopener">Open</a>` : `<span class="activity-time">Ask your landlord for a copy</span>`}</div>`).join("")
+        : `<div class="empty-state"><strong>No documents shared yet</strong>Ask your landlord to share a lease or property document.</div>`;
+    }
     function renderTenantPortal() {
       const tenant = currentTenant();
       if (!tenant) {
@@ -2863,8 +2874,7 @@
         const index = payments.indexOf(payment);
         return `<tr><td>${escapeHtml(payment[2])}</td><td>${escapeHtml(payment[1])}</td><td>${escapeHtml(payment[4])}</td><td><strong>${formatNaira(payment[3])}</strong></td><td>${badge(payment[5])}</td><td><button class="link-btn" onclick="showPaymentRecord(${index})">View</button></td></tr>`;
       }).join("") : `<tr><td colspan="6"><div class="empty-state"><strong>No payment history yet</strong>Your landlord’s payment records will appear here.</div></td></tr>`;
-      const tenantDocuments = documents.filter(doc => doc[1] === tenant[0] || doc[1] === tenant[2] || doc[1] === "All properties");
-      document.getElementById("tenantDocumentList").innerHTML = tenantDocuments.length ? tenantDocuments.map(doc => `<div class="portal-doc"><div><strong>${escapeHtml(doc[0])}</strong><small>${escapeHtml(doc[3] || "Document")}</small></div>${doc[4] ? `<a class="link-btn" href="${escapeHtml(doc[4])}" target="_blank" rel="noopener">Open</a>` : `<span class="activity-time">Ask your landlord for a copy</span>`}</div>`).join("") : `<div class="empty-state"><strong>No documents shared yet</strong>Ask your landlord to share a lease or property document.</div>`;
+      renderTenantDocuments(tenant);
       renderTenantMaintenance(tenant);
       document.getElementById("tenantProfileEmail").value = tenant[1] || "";
       document.getElementById("tenantProfilePhone").value = tenant[7] || "";
@@ -3077,13 +3087,28 @@
     let editIndex = null;
     const propertyOptions = () => properties.map(p => `<option>${escapeHtml(p.name)}</option>`).join("");
     const tenantOptions = () => tenants.map(t => `<option>${escapeHtml(t[0])}</option>`).join("");
+    const tenantShareOptions = () => {
+      const emails = new Set();
+      return tenants.filter(tenant => {
+        const email = String(tenant[1] || "").trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || emails.has(email)) return false;
+        emails.add(email);
+        return true;
+      }).map(tenant => {
+        const email = String(tenant[1]).trim().toLowerCase();
+        return `<option value="${escapeHtml(email)}">${escapeHtml(tenant[0])} · ${escapeHtml(email)}</option>`;
+      }).join("");
+    };
+    const tenantShareField = id => activeAccount?.accountType === "landlord"
+      ? `<div class="field full"><label for="${id}">Share privately with a tenant (optional)</label><select id="${id}"><option value="">Do not share with a tenant</option>${tenantShareOptions()}</select><small style="color:var(--muted);font-size:10px">Only the selected tenant’s email gets Google Drive access. They may need to open the file while signed in to that Google account.</small></div>`
+      : "";
     const modalForms = {
       properties: () => `<div class="field"><label>Property name</label><input id="f0" required placeholder="e.g. Maple Apartments"></div><div class="field"><label>Address</label><input id="f1" required placeholder="Street address"></div><div class="field"><label>Total units</label><input id="f2" type="number" min="0" required></div><div class="field"><label>Occupied units</label><input id="f3" type="number" min="0" required></div><div class="field"><label>Monthly rent</label><input id="f4" type="number" min="0" required></div><div class="field full"><label>Property image URL (optional)</label><input id="f5" type="url" placeholder="Paste an image URL"><label for="f6" style="display:block;margin:10px 0 5px">Or choose an image from your device</label><input id="f6" type="file" accept="image/jpeg,image/png,image/gif,image/webp"><small style="color:var(--muted);font-size:10px">JPEG, PNG, GIF, or WebP; up to 5 MB.</small><div class="image-preview" id="propertyImagePreview"><img alt="Property image preview"><span>Image preview unavailable</span></div></div>`,
       tenants: () => `<div class="field"><label>Full name</label><input id="f0" required placeholder="Tenant name"></div><div class="field"><label>Email</label><input id="f1" type="email" required placeholder="tenant@email.com"></div><div class="field"><label>Property</label><select id="f2" required>${propertyOptions()}</select></div><div class="field"><label>Unit</label><input id="f3" placeholder="e.g. 204"></div><div class="field"><label>Lease status</label><select id="f4"><option>Active</option><option>Expiring</option></select></div><div class="field"><label>Monthly rent</label><input id="f5" type="number" min="0" required></div><div class="field"><label>Next payment date</label><input id="f6" type="date"></div><div class="field"><label>Phone</label><input id="f7" type="tel" placeholder="+234..."></div>`,
-      leases: () => `<div class="field"><label>Tenant</label><select id="f0">${tenantOptions()}</select></div><div class="field"><label>Property</label><select id="f1">${propertyOptions()}</select></div><div class="field"><label>Start date</label><input id="f2" type="date"></div><div class="field"><label>End date</label><input id="f3" type="date"></div><div class="field"><label>Monthly rent</label><input id="f4" type="number" min="0"></div><div class="field"><label>Status</label><select id="f5"><option>Active</option><option>Expiring</option><option>Ended</option></select></div><div class="field full"><label for="leaseFile">Upload signed lease document (optional)</label><input id="leaseFile" type="file" accept=".pdf,.doc,.docx,.odt,.rtf,image/*"><small style="color:var(--muted);font-size:10px">Up to 5 MB. Uploaded files are saved in Documents and linked to this tenant and property.</small></div>`,
+      leases: () => `<div class="field"><label>Tenant</label><select id="f0">${tenantOptions()}</select></div><div class="field"><label>Property</label><select id="f1">${propertyOptions()}</select></div><div class="field"><label>Start date</label><input id="f2" type="date"></div><div class="field"><label>End date</label><input id="f3" type="date"></div><div class="field"><label>Monthly rent</label><input id="f4" type="number" min="0"></div><div class="field"><label>Status</label><select id="f5"><option>Active</option><option>Expiring</option><option>Ended</option></select></div><div class="field full"><label for="leaseFile">Upload signed lease document (optional)</label><input id="leaseFile" type="file" accept=".pdf,.doc,.docx,.odt,.rtf,image/*"><small style="color:var(--muted);font-size:10px">Up to 5 MB. Uploaded files are saved in Documents and linked to this tenant and property.</small></div>${tenantShareField("leaseTenantShare")}`,
       payments: () => `<div class="field"><label>Tenant</label><select id="f0">${tenantOptions()}</select></div><div class="field"><label>Property</label><select id="f1">${propertyOptions()}</select></div><div class="field"><label>Due date</label><input id="f2" type="date"></div><div class="field"><label>Amount</label><input id="f3" type="number" min="0"></div><div class="field"><label>Payment method</label><select id="f4"><option>Bank transfer</option><option>Credit card</option><option>Cash</option></select></div><div class="field"><label>Status</label><select id="f5"><option>Pending</option><option>Paid</option><option>Overdue</option></select></div>`,
       maintenance: () => `<div class="field"><label>Request title</label><input id="f0" placeholder="Describe the issue"></div><div class="field"><label>Property</label><select id="f1">${propertyOptions()}</select></div><div class="field"><label>Priority</label><select id="f2"><option>Normal</option><option>Urgent</option></select></div><div class="field"><label>Tenant</label><select id="f3">${tenantOptions()}</select></div><div class="field"><label>Status</label><select id="f4"><option>Pending</option><option>In-progress</option><option>Resolved</option></select></div><div class="field"><label>Submitted</label><input id="f5" placeholder="Just now"></div><div class="field full"><label>Details</label><textarea id="f6" placeholder="Add useful details"></textarea></div>`,
-      documents: () => `<div class="field full"><label for="f6">Import a file <span style="font-weight:500;color:var(--muted)">(up to 5 MB)</span></label><input id="f6" type="file"><small style="color:var(--muted);font-size:10px">Imported files are stored privately and shared with your account email.</small></div><div class="field"><label for="f0">Document name</label><input id="f0" required placeholder="Lease Agreement.pdf"></div><div class="field"><label for="f1">Related to</label><input id="f1" placeholder="Tenant or property"></div><div class="field"><label for="f2">Uploaded by</label><input id="f2"></div><div class="field"><label for="f3">Date</label><input id="f3" type="date"></div><div class="field full"><label for="f4">File URL (optional)</label><input id="f4" type="url" placeholder="https://example.com/document.pdf"></div><div class="field full"><label for="f5">Size</label><input id="f5" placeholder="e.g. 1.2 MB"></div>`
+      documents: () => `<div class="field full"><label for="f6">Import a file <span style="font-weight:500;color:var(--muted)">(up to 5 MB)</span></label><input id="f6" type="file"><small style="color:var(--muted);font-size:10px">Imported files are stored privately and shared with your account email.</small></div><div class="field"><label for="f0">Document name</label><input id="f0" required placeholder="Lease Agreement.pdf"></div><div class="field"><label for="f1">Related to</label><input id="f1" placeholder="Tenant or property"></div><div class="field"><label for="f2">Uploaded by</label><input id="f2"></div><div class="field"><label for="f3">Date</label><input id="f3" type="date"></div><div class="field full"><label for="f4">File URL (optional)</label><input id="f4" type="url" placeholder="https://example.com/document.pdf"></div><div class="field full"><label for="f5">Size</label><input id="f5" placeholder="e.g. 1.2 MB"></div>${tenantShareField("documentTenantShare")}`
     };
     Object.keys(realEstateConfigs).forEach(key => {
       modalForms[key] = () => realEstateConfigs[key].fields.map((field,index) => {
@@ -3194,7 +3219,11 @@
         ["name","address","units","occupied","rent","image"].forEach((key,i) => { if (document.getElementById("f"+i)) document.getElementById("f"+i).value = record[key] || ""; });
       } else {
         record = ({tenants,leases,payments,maintenance,documents})[type][index];
-        record.forEach((value,i) => { if (document.getElementById("f"+i)) document.getElementById("f"+i).value = value || ""; });
+        const editableFields = type === "documents" ? record.slice(0,6) : record;
+        editableFields.forEach((value,i) => { if (document.getElementById("f"+i)) document.getElementById("f"+i).value = value || ""; });
+        if (type === "documents") {
+          document.getElementById("documentTenantShare").value = record[6] || "";
+        }
       }
       wirePropertyImagePreview();
       wireDocumentFileInput();
@@ -3206,6 +3235,7 @@
     document.getElementById("saveModal").addEventListener("click", async () => {
       if (workspaceReadOnly) return;
       let record;
+      let tenantShareRevokedForEmailChange = false;
       if (propertyAgentConfigs[modalType]) {
         record = collectFields(propertyAgentConfigs[modalType].fields.length);
         const required = modalType === "agentClients" ? [0,1] : [0,1,2];
@@ -3319,6 +3349,7 @@
             (modalType === "payments" && (!Number.isFinite(Number(record[3])) || Number(record[3]) < 0))) { showToast("Enter valid dates and a non-negative amount"); return; }
         if (modalType === "documents") {
           const file = document.getElementById("f6").files[0];
+          record[6] = document.getElementById("documentTenantShare")?.value || "";
           if (record[4]) {
             try {
               const documentUrl = new URL(record[4]);
@@ -3327,6 +3358,10 @@
               showToast("Enter a valid document URL.");
               return;
             }
+          }
+          if (record[6] && !/^https:\/\/drive\.google\.com\//i.test(record[4])) {
+            showToast("To share privately, upload the file to your Clasten Homes Drive folder first.");
+            return;
           }
           if (file) {
             if (!file.size || file.size > MAX_DOCUMENT_UPLOAD_BYTES) {
@@ -3360,6 +3395,17 @@
         }
         if (modalType === "leases") {
           const leaseFile = document.getElementById("leaseFile").files[0];
+          const leaseShareEmail = document.getElementById("leaseTenantShare")?.value || "";
+          if (leaseShareEmail) {
+            const leaseShareTenants = tenants.filter(tenant =>
+              String(tenant[0] || "") === String(record[0] || "")
+            );
+            if (leaseShareTenants.length !== 1 ||
+                String(leaseShareTenants[0][1] || "").trim().toLowerCase() !== leaseShareEmail) {
+              showToast("Choose a uniquely matched tenant on this lease before sharing its document.");
+              return;
+            }
+          }
           if (leaseFile) {
             if (!leaseFile.size || leaseFile.size > MAX_DOCUMENT_UPLOAD_BYTES) {
               showToast("Choose a non-empty lease document no larger than 5 MB.");
@@ -3380,7 +3426,8 @@
                 accountSettings.owner || activeAccount?.owner || "",
                 date.toISOString().slice(0,10),
                 result.fileUrl,
-                formatDocumentSize(Number(result.size) || leaseFile.size)
+                formatDocumentSize(Number(result.size) || leaseFile.size),
+                leaseShareEmail
               ]);
             } catch (error) {
               showToast(error.message || "Could not upload the lease document.");
@@ -3393,6 +3440,16 @@
             }
           }
         }
+        if (modalType === "tenants" && editIndex !== null) {
+          const previousEmail = String(tenants[editIndex][1] || "").trim().toLowerCase();
+          const updatedEmail = String(record[1] || "").trim().toLowerCase();
+          if (previousEmail && previousEmail !== updatedEmail) {
+            documents.forEach(doc => {
+              if (String(doc[6] || "").trim().toLowerCase() === previousEmail) doc[6] = "";
+            });
+            tenantShareRevokedForEmailChange = true;
+          }
+        }
         const list = ({tenants,leases,payments,maintenance,documents})[modalType];
         editIndex === null ? list.push(record) : list.splice(editIndex,1,record);
       }
@@ -3400,6 +3457,9 @@
       closeModal();
       refreshAll();
       if (modalType === "payments" && record[5] === "Paid") showPaymentRecord(editIndex === null ? payments.length - 1 : editIndex);
+      else if (tenantShareRevokedForEmailChange) {
+        showToast("Tenant email updated. Their previous document access was revoked; select the new email to share files again.");
+      }
       else showToast(editIndex === null ? "Record added successfully" : "Record updated successfully");
     });
     document.getElementById("saveSettings").addEventListener("click", () => {
@@ -3558,6 +3618,18 @@
       const configuredPassword = sessionStorage.getItem(appKey("delete_password")) || "admin";
       if (document.getElementById("deletePassword").value !== configuredPassword) { showToast("Incorrect administrator password"); return; }
       if (!deleteTarget) return;
+      let revokedTenantDocumentAccess = false;
+      if (deleteTarget.type === "tenants") {
+        const deletedTenantEmail = String(tenants[deleteTarget.index]?.[1] || "").trim().toLowerCase();
+        if (deletedTenantEmail) {
+          documents.forEach(doc => {
+            if (String(doc[6] || "").trim().toLowerCase() === deletedTenantEmail) {
+              doc[6] = "";
+              revokedTenantDocumentAccess = true;
+            }
+          });
+        }
+      }
       const list = Object.assign(
         {properties,tenants,leases,payments,maintenance,documents,agentClients,agentInspections},
         realEstateData
@@ -3568,7 +3640,9 @@
       saveData();
       closeAuth();
       refreshAll();
-      showToast("Record deleted successfully");
+      showToast(revokedTenantDocumentAccess
+        ? "Tenant deleted and their document access was revoked."
+        : "Record deleted successfully");
     }
     function showPaymentRecord(index) {
       const p = payments[index];

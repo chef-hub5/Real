@@ -864,6 +864,18 @@ function writeWorkspaceSheet_(spreadsheet, name, headers, rows) {
   if (rows.length) sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
 }
 
+function workspaceDocuments_(spreadsheet) {
+  return workspaceSheetRows_(spreadsheet, "Documents", [
+    "Document name", "Type", "Related property / tenant", "Date", "File URL", "Notes", "Uploaded by", "Size",
+    "Share with tenant email"
+  ]).map(function(row) {
+    return [
+      row[0] || "", row[2] || "", row[6] || "", row[3] || "", row[4] || "", row[7] || "",
+      String(row[8] || "").trim().toLowerCase()
+    ];
+  });
+}
+
 function readWorkspace_(spreadsheet, includePropertyAgentData) {
   const properties = workspaceSheetRows_(spreadsheet, "Properties", [
     "Property name", "Address", "Units", "Occupied units", "Monthly rent (NGN)", "Image URL", "Notes"
@@ -898,11 +910,7 @@ function readWorkspace_(spreadsheet, includePropertyAgentData) {
   ]).map(function(row) {
     return row.slice(0, 7);
   });
-  const documents = workspaceSheetRows_(spreadsheet, "Documents", [
-    "Document name", "Type", "Related property / tenant", "Date", "File URL", "Notes", "Uploaded by", "Size"
-  ]).map(function(row) {
-    return [row[0] || "", row[2] || "", row[6] || "", row[3] || "", row[4] || "", row[7] || ""];
-  });
+  const documents = workspaceDocuments_(spreadsheet);
   const clients = includePropertyAgentData
     ? workspaceSheetRows_(spreadsheet, "Clients", [
       "Client name", "Email", "Phone", "Portfolio / Properties", "Notes"
@@ -1211,7 +1219,7 @@ function tenantPortalWorkspace_(link) {
       return String(payment[0] || "") === String(tenant[0] || "");
     }).slice(-1000),
     documents: workspace.documents.filter(function(document) {
-      return document[1] === tenant[0] || document[1] === tenant[2] || document[1] === "All properties";
+      return String(document[6] || "").trim().toLowerCase() === link.tenantEmail;
     }).slice(-500),
     maintenance: workspace.maintenance.filter(function(request) {
       return String(request[3] || "") === String(tenant[0] || "");
@@ -1275,7 +1283,10 @@ function loadTenantMaintenance_(data) {
     }).filter(function(request) {
       return String(request[3] || "") === tenantName;
     }).slice(-500);
-    return { ok: true, maintenance: maintenance };
+    const documents = workspaceDocuments_(spreadsheet).filter(function(document) {
+      return String(document[6] || "").trim().toLowerCase() === link.tenantEmail;
+    }).slice(-500);
+    return { ok: true, maintenance: maintenance, documents: documents };
   } finally {
     lock.releaseLock();
   }
@@ -1610,6 +1621,123 @@ function sendTenantReminder_(data) {
   return { ok: true };
 }
 
+function workspaceDriveFileId_(fileUrl) {
+  const url = String(fileUrl || "").trim();
+  if (!/^https:\/\/drive\.google\.com\//i.test(url)) {
+    throw new Error("Tenant sharing is available only for files uploaded to your private Clasten Homes Drive folder.");
+  }
+  const pathMatch = url.match(/\/file\/d\/([A-Za-z0-9_-]+)/i);
+  const queryMatch = url.match(/[?&]id=([A-Za-z0-9_-]+)/i);
+  const fileId = pathMatch ? pathMatch[1] : queryMatch ? queryMatch[1] : "";
+  if (!fileId) {
+    throw new Error("The selected document does not have a valid Google Drive file link.");
+  }
+  return fileId;
+}
+
+function workspaceTenantDocumentShares_(workspace) {
+  const tenants = workspaceRecords_(workspace, "tenants", 10000);
+  const documents = workspaceRecords_(workspace, "documents", 10000);
+  const shares = {};
+  documents.forEach(function(record) {
+    if (!Array.isArray(record) || record.length < 6) {
+      throw new Error("A document record is invalid.");
+    }
+    const email = String(record[6] || "").trim().toLowerCase();
+    if (!email) return;
+    if (!isValidEmail_(email)) {
+      throw new Error("Choose a tenant with a valid email address before sharing a document.");
+    }
+    const tenantMatches = tenants.filter(function(tenant) {
+      return Array.isArray(tenant) &&
+        String(tenant[1] || "").trim().toLowerCase() === email;
+    });
+    if (tenantMatches.length !== 1) {
+      throw new Error("A shared document must belong to exactly one current tenant email.");
+    }
+    const fileId = workspaceDriveFileId_(record[4]);
+    shares[fileId + "|" + email] = { fileId: fileId, email: email };
+  });
+  return shares;
+}
+
+function workspaceDriveFileForTenantShare_(userId, fileId) {
+  const folderId = scriptProperties_().getProperty("KEYFLOW_DOCUMENTS_FOLDER_" + userId);
+  if (!folderId) {
+    throw new Error("The document is not in this account's private Clasten Homes Drive folder.");
+  }
+  const file = DriveApp.getFileById(fileId);
+  const parents = file.getParents();
+  let belongsToWorkspace = false;
+  while (parents.hasNext()) {
+    if (parents.next().getId() === folderId) belongsToWorkspace = true;
+  }
+  if (!belongsToWorkspace) {
+    throw new Error("Tenant sharing is available only for files uploaded to this account's private Clasten Homes Drive folder.");
+  }
+  return file;
+}
+
+function workspaceDriveFileHasAccess_(file, email) {
+  const users = file.getViewers().concat(file.getEditors());
+  return users.some(function(user) {
+    return String(user.getEmail() || "").trim().toLowerCase() === email;
+  });
+}
+
+function applyTenantDocumentShares_(userId, previousWorkspace, nextWorkspace) {
+  const previous = workspaceTenantDocumentShares_(previousWorkspace);
+  const desired = workspaceTenantDocumentShares_(nextWorkspace);
+  const additions = Object.keys(desired).filter(function(key) { return !previous[key]; });
+  const removals = Object.keys(previous).filter(function(key) { return !desired[key]; });
+  if (!additions.length && !removals.length) return { rollback: function() { return []; } };
+
+  const files = {};
+  additions.concat(removals).forEach(function(key) {
+    const entry = desired[key] || previous[key];
+    files[key] = workspaceDriveFileForTenantShare_(userId, entry.fileId);
+  });
+  const ownerEmail = String(Session.getEffectiveUser().getEmail() || "").trim().toLowerCase();
+  const changes = [];
+  const rollback = function() {
+    const errors = [];
+    for (let index = changes.length - 1; index >= 0; index -= 1) {
+      const change = changes[index];
+      try {
+        if (change.undo === "remove") change.file.removeViewer(change.email);
+        else change.file.addViewer(change.email);
+      } catch (error) {
+        errors.push(error.message || "A Drive permission could not be restored.");
+      }
+    }
+    return errors;
+  };
+  try {
+    additions.forEach(function(key) {
+      const entry = desired[key];
+      if (entry.email === ownerEmail || workspaceDriveFileHasAccess_(files[key], entry.email)) return;
+      files[key].addViewer(entry.email);
+      changes.push({ file: files[key], email: entry.email, undo: "remove" });
+    });
+    removals.forEach(function(key) {
+      const entry = previous[key];
+      if (entry.email === ownerEmail || !files[key].getViewers().some(function(user) {
+        return String(user.getEmail() || "").trim().toLowerCase() === entry.email;
+      })) return;
+      files[key].removeViewer(entry.email);
+      changes.push({ file: files[key], email: entry.email, undo: "add" });
+    });
+  } catch (error) {
+    const rollbackErrors = rollback();
+    const rollbackMessage = rollbackErrors.length
+      ? " Drive access rollback also failed: " + rollbackErrors.join(" ")
+      : "";
+    throw new Error("Could not update tenant document access. Workspace changes were not saved. " +
+      (error.message || "Check the selected tenant's Drive access.") + rollbackMessage);
+  }
+  return { rollback: rollback };
+}
+
 function saveWorkspace_(data) {
   const session = verifySession_(data);
   requireWorkspaceWriteAccess_(session);
@@ -1666,7 +1794,13 @@ function saveWorkspace_(data) {
   });
   const documents = workspaceRecords_(workspace, "documents", 10000).map(function(record) {
     if (!Array.isArray(record) || record.length < 6) throw new Error("A document record is invalid.");
-    return [record[0], "", record[1], record[3], record[4], "", record[2], record[5]]
+    if (session.user.accountType !== "landlord" && record[6]) {
+      throw new Error("Tenant document sharing is available only in the Landlord workspace.");
+    }
+    return [
+      record[0], "", record[1], record[3], record[4], "", record[2], record[5],
+      String(record[6] || "").trim().toLowerCase()
+    ]
       .map(workspaceCellValue_);
   });
   const clients = (session.user.accountType === "property_agent"
@@ -1692,34 +1826,47 @@ function saveWorkspace_(data) {
   lock.waitLock(10000);
   try {
     const spreadsheet = workspaceSpreadsheet_(session.user.id);
-    enforceWorkspacePlanLimits_(session.user, workspace, readWorkspace_(spreadsheet));
-    writeWorkspaceSheet_(spreadsheet, "Properties", [
-      "Property name", "Address", "Units", "Occupied units", "Monthly rent (NGN)", "Image URL", "Notes"
-    ], properties);
-    writeWorkspaceSheet_(spreadsheet, "Tenants", [
-      "Tenant name", "Email", "Phone", "Property", "Unit", "Lease status", "Rent (NGN)", "Notes", "Next payment date"
-    ], tenants);
-    writeWorkspaceSheet_(spreadsheet, "Leases", [
-      "Tenant", "Property", "Start date", "End date", "Rent (NGN)", "Deposit (NGN)", "Status"
-    ], leases);
-    writeWorkspaceSheet_(spreadsheet, "Payments", [
-      "Date", "Tenant", "Property", "Amount (NGN)", "Method", "Status", "Reference"
-    ], payments);
-    writeWorkspaceSheet_(spreadsheet, "Maintenance", [
-      "Request", "Property", "Priority", "Tenant", "Status", "Submitted", "Details"
-    ], maintenance);
-    writeWorkspaceSheet_(spreadsheet, "Documents", [
-      "Document name", "Type", "Related property / tenant", "Date", "File URL", "Notes", "Uploaded by", "Size"
-    ], documents);
-    if (session.user.accountType === "property_agent") {
-      writeWorkspaceSheet_(spreadsheet, "Clients", [
-        "Client name", "Email", "Phone", "Portfolio / Properties", "Notes"
-      ], clients);
-      writeWorkspaceSheet_(spreadsheet, "Inspections", [
-        "Property", "Inspection type", "Date", "Time", "Assigned to", "Status", "Notes"
-      ], inspections);
+    const existingWorkspace = readWorkspace_(spreadsheet);
+    enforceWorkspacePlanLimits_(session.user, workspace, existingWorkspace);
+    const accessChanges = session.user.accountType === "landlord"
+      ? applyTenantDocumentShares_(session.user.id, existingWorkspace, workspace)
+      : { rollback: function() { return []; } };
+    try {
+      writeWorkspaceSheet_(spreadsheet, "Properties", [
+        "Property name", "Address", "Units", "Occupied units", "Monthly rent (NGN)", "Image URL", "Notes"
+      ], properties);
+      writeWorkspaceSheet_(spreadsheet, "Tenants", [
+        "Tenant name", "Email", "Phone", "Property", "Unit", "Lease status", "Rent (NGN)", "Notes", "Next payment date"
+      ], tenants);
+      writeWorkspaceSheet_(spreadsheet, "Leases", [
+        "Tenant", "Property", "Start date", "End date", "Rent (NGN)", "Deposit (NGN)", "Status"
+      ], leases);
+      writeWorkspaceSheet_(spreadsheet, "Payments", [
+        "Date", "Tenant", "Property", "Amount (NGN)", "Method", "Status", "Reference"
+      ], payments);
+      writeWorkspaceSheet_(spreadsheet, "Maintenance", [
+        "Request", "Property", "Priority", "Tenant", "Status", "Submitted", "Details"
+      ], maintenance);
+      writeWorkspaceSheet_(spreadsheet, "Documents", [
+        "Document name", "Type", "Related property / tenant", "Date", "File URL", "Notes", "Uploaded by", "Size",
+        "Share with tenant email"
+      ], documents);
+      if (session.user.accountType === "property_agent") {
+        writeWorkspaceSheet_(spreadsheet, "Clients", [
+          "Client name", "Email", "Phone", "Portfolio / Properties", "Notes"
+        ], clients);
+        writeWorkspaceSheet_(spreadsheet, "Inspections", [
+          "Property", "Inspection type", "Date", "Time", "Assigned to", "Status", "Notes"
+        ], inspections);
+      }
+      writeWorkspaceSheet_(spreadsheet, "Settings", ["Setting", "Value"], settings);
+    } catch (error) {
+      const rollbackErrors = accessChanges.rollback();
+      const rollbackMessage = rollbackErrors.length
+        ? " Tenant Drive access rollback also failed: " + rollbackErrors.join(" ")
+        : "";
+      throw new Error((error.message || "Workspace changes could not be saved.") + rollbackMessage);
     }
-    writeWorkspaceSheet_(spreadsheet, "Settings", ["Setting", "Value"], settings);
   } finally {
     lock.releaseLock();
   }
