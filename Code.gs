@@ -9,6 +9,7 @@ const EMAIL_VERIFICATION_WINDOW_MS = 60 * 60 * 1000;
 const EMAIL_VERIFICATION_MAX_SENDS = 5;
 const EMAIL_VERIFICATION_MAX_ATTEMPTS = 5;
 const MAX_DOCUMENT_UPLOAD_BYTES = 5 * 1024 * 1024;
+const TENANT_PORTAL_LINK_DAYS = 90;
 const USER_HEADERS = [
   "id", "createdAt", "owner", "business", "email",
   "passwordSalt", "passwordHash", "googleSub",
@@ -186,6 +187,16 @@ function routeRequest_(data) {
       return uploadPropertyImage_(data);
     case "sendTenantReminder":
       return sendTenantReminder_(data);
+    case "createTenantPortalLink":
+      return createTenantPortalLink_(data);
+    case "revokeTenantPortalLink":
+      return revokeTenantPortalLink_(data);
+    case "loadTenantPortal":
+      return loadTenantPortal_(data);
+    case "updateTenantPortalProfile":
+      return updateTenantPortalProfile_(data);
+    case "submitTenantMaintenance":
+      return submitTenantMaintenance_(data);
     case "saveWorkspace":
       return saveWorkspace_(data);
     case "verifySession":
@@ -1004,6 +1015,257 @@ function loadWorkspace_(data) {
     .some(function(key) { return workspace[key].length > 0; }) ||
     Object.keys(workspace.settings).length > 0;
   return { ok: true, workspace: workspace, hasData: hasData };
+}
+
+function tenantPortalTenantKey_(accountId, email) {
+  const emailHash = sha256Base64_(String(email || "").trim().toLowerCase())
+    .replace(/[^a-zA-Z0-9]/g, "");
+  return "CLASTEN_TENANT_PORTAL_" + accountId + "_" + emailHash;
+}
+
+function tenantPortalTokenKey_(tokenHash) {
+  return "CLASTEN_TENANT_PORTAL_TOKEN_" +
+    String(tokenHash || "").replace(/[^a-zA-Z0-9]/g, "");
+}
+
+function requireLandlordSession_(data) {
+  const session = verifySession_(data);
+  requireWorkspaceWriteAccess_(session);
+  if (session.user.accountType !== "landlord") {
+    throw new Error("Tenant portal links can only be managed from a Landlord workspace.");
+  }
+  return session;
+}
+
+function deleteTenantPortalLinks_(properties, accountId, email) {
+  const tokenPrefix = "CLASTEN_TENANT_PORTAL_TOKEN_";
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  const storedProperties = properties.getProperties();
+  let deleted = 0;
+  Object.keys(storedProperties).forEach(function(key) {
+    if (key.indexOf(tokenPrefix) !== 0) return;
+    let link;
+    try { link = JSON.parse(storedProperties[key]); }
+    catch (_) { return; }
+    if (String(link.accountId) === String(accountId) &&
+        String(link.tenantEmail || "").trim().toLowerCase() === normalizedEmail) {
+      properties.deleteProperty(key);
+      deleted += 1;
+    }
+  });
+  return deleted;
+}
+
+function createTenantPortalLink_(data) {
+  const session = requireLandlordSession_(data);
+  const email = String(data.email || "").trim().toLowerCase();
+  if (!isValidEmail_(email)) throw new Error("Enter a valid tenant email address.");
+  const workspace = readWorkspace_(workspaceSpreadsheet_(session.user.id));
+  const tenantMatches = workspace.tenants.filter(function(tenant) {
+    return String(tenant[1] || "").trim().toLowerCase() === email;
+  });
+  if (tenantMatches.length !== 1) {
+    throw new Error(tenantMatches.length
+      ? "More than one tenant profile uses this email. Resolve the duplicate before creating a portal link."
+      : "No tenant profile has this email. Add the tenant first.");
+  }
+  const tenantName = String(tenantMatches[0][0] || "");
+  if (!tenantName || workspace.tenants.filter(function(tenant) {
+    return String(tenant[0] || "") === tenantName;
+  }).length !== 1) {
+    throw new Error("This tenant shares a name with another profile. Rename one profile before creating a portal link.");
+  }
+
+  const properties = scriptProperties_();
+  const tenantKey = tenantPortalTenantKey_(session.user.id, email);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    deleteTenantPortalLinks_(properties, session.user.id, email);
+    const token = newToken_();
+    const tokenHash = sha256Base64_(token);
+    const expiresAt = Date.now() + TENANT_PORTAL_LINK_DAYS * 24 * 60 * 60 * 1000;
+    properties.setProperty(tenantKey, JSON.stringify({
+      tokenHash: tokenHash,
+      expiresAt: expiresAt
+    }));
+    properties.setProperty(tenantPortalTokenKey_(tokenHash), JSON.stringify({
+      accountId: session.user.id,
+      tenantEmail: email,
+      expiresAt: expiresAt
+    }));
+    return {
+      ok: true,
+      token: token,
+      expiresAt: new Date(expiresAt).toISOString()
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function revokeTenantPortalLink_(data) {
+  const session = requireLandlordSession_(data);
+  const email = String(data.email || "").trim().toLowerCase();
+  if (!isValidEmail_(email)) throw new Error("Enter a valid tenant email address.");
+  const properties = scriptProperties_();
+  const tenantKey = tenantPortalTenantKey_(session.user.id, email);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const existing = properties.getProperty(tenantKey);
+    const deletedLinks = deleteTenantPortalLinks_(properties, session.user.id, email);
+    if (existing) properties.deleteProperty(tenantKey);
+    return { ok: true, revoked: Boolean(existing) || deletedLinks > 0 };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function verifyTenantPortalToken_(token) {
+  const normalizedToken = String(token || "");
+  if (!/^[a-f0-9]{96}$/.test(normalizedToken)) {
+    throw new Error("This tenant portal link is invalid or has expired.");
+  }
+  const tokenHash = sha256Base64_(normalizedToken);
+  const properties = scriptProperties_();
+  const tokenKey = tenantPortalTokenKey_(tokenHash);
+  const serialized = properties.getProperty(tokenKey);
+  if (!serialized) throw new Error("This tenant portal link is invalid or has expired.");
+
+  let link;
+  try { link = JSON.parse(serialized); }
+  catch (_) {
+    properties.deleteProperty(tokenKey);
+    throw new Error("This tenant portal link is invalid or has expired.");
+  }
+  const expiresAt = Number(link.expiresAt);
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+    properties.deleteProperty(tokenKey);
+    if (link.accountId && link.tenantEmail) {
+      const tenantKey = tenantPortalTenantKey_(link.accountId, link.tenantEmail);
+      const tenantLink = properties.getProperty(tenantKey);
+      if (tenantLink) {
+        try {
+          if (JSON.parse(tenantLink).tokenHash === tokenHash) properties.deleteProperty(tenantKey);
+        } catch (_) {
+          properties.deleteProperty(tenantKey);
+        }
+      }
+    }
+    throw new Error("This tenant portal link is invalid or has expired.");
+  }
+
+  const owner = userById_(link.accountId);
+  if (!owner) throw new Error("This tenant portal link is invalid or has expired.");
+  const ownerAccount = publicUser_(owner.row);
+  if (ownerAccount.accountType !== "landlord" || !portalAccessAllowed_(ownerAccount)) {
+    throw new Error("This tenant portal link is currently unavailable.");
+  }
+  return {
+    accountId: ownerAccount.id,
+    tenantEmail: String(link.tenantEmail || "").trim().toLowerCase()
+  };
+}
+
+function tenantPortalWorkspace_(link) {
+  const workspace = readWorkspace_(workspaceSpreadsheet_(link.accountId));
+  const tenantMatches = workspace.tenants.filter(function(tenant) {
+    return String(tenant[1] || "").trim().toLowerCase() === link.tenantEmail;
+  });
+  if (tenantMatches.length !== 1) {
+    throw new Error("This tenant portal link is invalid or has expired.");
+  }
+  const tenant = tenantMatches[0];
+  if (workspace.tenants.filter(function(record) {
+    return String(record[0] || "") === String(tenant[0] || "");
+  }).length !== 1) {
+    throw new Error("This tenant portal is unavailable. Ask your landlord to check the tenant profile.");
+  }
+  return {
+    tenant: tenant,
+    payments: workspace.payments.filter(function(payment) {
+      return String(payment[0] || "") === String(tenant[0] || "");
+    }).slice(-1000),
+    documents: workspace.documents.filter(function(document) {
+      return document[1] === tenant[0] || document[1] === tenant[2] || document[1] === "All properties";
+    }).slice(-500),
+    maintenance: workspace.maintenance.filter(function(request) {
+      return String(request[3] || "") === String(tenant[0] || "");
+    }).slice(-500)
+  };
+}
+
+function loadTenantPortal_(data) {
+  const link = verifyTenantPortalToken_(data.token);
+  return Object.assign({ ok: true }, tenantPortalWorkspace_(link));
+}
+
+function tenantSheetRowForEmail_(spreadsheet, email) {
+  const headers = [
+    "Tenant name", "Email", "Phone", "Property", "Unit", "Lease status",
+    "Rent (NGN)", "Notes", "Next payment date"
+  ];
+  const sheet = workspaceSheet_(spreadsheet, "Tenants", headers);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) throw new Error("This tenant profile is no longer available.");
+  const rows = sheet.getRange(2, 1, lastRow - 1, headers.length).getValues();
+  const matches = [];
+  rows.forEach(function(row, index) {
+    if (String(row[1] || "").trim().toLowerCase() === email) {
+      matches.push({ row: row, rowNumber: index + 2 });
+    }
+  });
+  if (matches.length !== 1) throw new Error("This tenant profile is no longer available.");
+  return { sheet: sheet, row: matches[0].row, rowNumber: matches[0].rowNumber };
+}
+
+function updateTenantPortalProfile_(data) {
+  const link = verifyTenantPortalToken_(data.token);
+  const phone = String(data.phone || "").trim();
+  if (phone.length > 50) throw new Error("Enter a phone number no longer than 50 characters.");
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const target = tenantSheetRowForEmail_(workspaceSpreadsheet_(link.accountId), link.tenantEmail);
+    target.sheet.getRange(target.rowNumber, 3).setValue(workspaceCellValue_(phone));
+    return { ok: true, phone: phone };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function submitTenantMaintenance_(data) {
+  const link = verifyTenantPortalToken_(data.token);
+  const title = String(data.title || "").trim();
+  const details = String(data.details || "").trim();
+  if (!title || title.length > 200 || details.length > 2000) {
+    throw new Error("Enter a request title and details no longer than 2,000 characters.");
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const spreadsheet = workspaceSpreadsheet_(link.accountId);
+    const target = tenantSheetRowForEmail_(spreadsheet, link.tenantEmail);
+    const tenantName = String(target.row[0] || "");
+    const tenantNameMatches = target.sheet.getRange(2, 1, target.sheet.getLastRow() - 1, 1)
+      .getValues()
+      .filter(function(row) { return String(row[0] || "") === tenantName; });
+    if (!tenantName || tenantNameMatches.length !== 1) {
+      throw new Error("This tenant portal is unavailable. Ask your landlord to check the tenant profile.");
+    }
+    const propertyName = String(target.row[3] || "");
+    const date = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+    const record = [title, propertyName, "Normal", tenantName, "Pending", date, details]
+      .map(workspaceCellValue_);
+    const sheet = workspaceSheet_(spreadsheet, "Maintenance", [
+      "Request", "Property", "Priority", "Tenant", "Status", "Submitted", "Details"
+    ]);
+    sheet.appendRow(record);
+    return { ok: true, request: record };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function enforceQuota_(metricLabel, current, limit, existing) {

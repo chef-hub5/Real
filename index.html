@@ -250,6 +250,8 @@
     body.tenant-mode .sidebar .nav-label,
     body.tenant-mode .sidebar .nav-item:not([data-view="tenantPortal"]) { display:none; }
     body.tenant-mode .sidebar .sidebar-bottom > .nav-item { display:none; }
+    body.tenant-mode .sidebar-signout,
+    body.tenant-mode .top-actions { display:none; }
     .sidebar-bottom { margin-top: auto; }
     .profile {
       border-top: 1px solid rgba(255,255,255,.08);
@@ -807,7 +809,7 @@
           <div class="card portal-card">
             <div id="tenantLogin" class="portal-login-layout">
               <div class="portal-welcome"><div class="brand"><div class="brand-mark"><img src="logo%202.png" alt=""></div><div class="brand-copy">Clasten Homes<small style="color:#d8e6ff">TENANT PORTAL</small></div></div><div><h2>Your home, all in one place.</h2><p>Stay on top of rent, documents, and maintenance requests with your personal tenant space.</p></div><small style="color:#d1dcff">Simple, secure access to your rental details.</small></div>
-              <form class="portal-login-form" id="tenantLoginForm"><div class="eyebrow">Tenant sign in</div><h2>Welcome back</h2><p>Use the email address your landlord added to your tenant profile.</p><div class="field"><label for="tenantLoginEmail">Email address</label><input id="tenantLoginEmail" type="email" autocomplete="email" required placeholder="you@example.com"></div><div id="tenantLoginMessage" class="portal-message" role="alert"></div><button class="primary-btn" type="submit" style="width:100%;justify-content:center">Continue to portal</button><p style="font-size:10px;margin:14px 0 0">Demo sign-in: no password is configured in this front-end preview.</p></form>
+              <form class="portal-login-form" id="tenantLinkForm"><div class="eyebrow">Landlord controls</div><h2>Share a tenant portal link</h2><p>Enter the email address on the tenant’s profile. The link opens their portal without a password or code.</p><div class="field"><label for="tenantLinkEmail">Tenant email address</label><input id="tenantLinkEmail" type="email" autocomplete="email" required placeholder="tenant@example.com"></div><div class="portal-message" id="tenantLinkMessage" role="alert"></div><button class="primary-btn" type="submit" style="width:100%;justify-content:center">Generate access link</button><button class="secondary-btn" id="revokeTenantLink" type="button" style="width:100%;justify-content:center;margin-top:8px">Revoke existing link</button><p style="font-size:10px;margin:14px 0 0">Anyone with the link can access this tenant’s portal until it expires in 90 days or you revoke it. Generating a new link revokes the previous one.</p><div id="tenantLinkResult" hidden style="margin-top:16px"><div class="field"><label for="tenantAccessLink">Tenant access link</label><input id="tenantAccessLink" type="url" readonly></div><p id="tenantLinkExpiry" style="font-size:10px;color:var(--muted)"></p><div class="portal-action-row" style="flex-wrap:wrap;gap:8px"><button class="secondary-btn" id="copyTenantLink" type="button">Copy link</button><a class="secondary-btn" id="emailTenantLink" href="#">Email link</a><a class="secondary-btn" id="whatsappTenantLink" href="#" target="_blank" rel="noopener">Share on WhatsApp</a></div></div></form>
             </div>
             <div id="tenantPortalDashboard" style="display:none">
               <div class="portal-user-head"><div class="portal-user-title"><div class="avatar" id="portalAvatar">TN</div><div><div class="eyebrow">Tenant portal</div><h2 id="portalWelcomeName" style="font-size:18px;margin:4px 0">Welcome</h2><div class="property-address" id="portalPropertyLabel"></div></div></div><button class="secondary-btn" id="tenantLogout">Sign out</button></div>
@@ -816,7 +818,7 @@
               <section class="portal-panel" id="portalPayments"><div class="card-head" style="padding-left:0"><h2>Payment history</h2></div><div class="portal-table"><table><thead><tr><th>Date</th><th>Property</th><th>Method</th><th>Amount</th><th>Status</th><th>Receipt</th></tr></thead><tbody id="tenantPaymentRows"></tbody></table></div></section>
               <section class="portal-panel" id="portalDocuments"><div class="card-head" style="padding-left:0"><h2>Your documents</h2></div><div id="tenantDocumentList"></div></section>
               <section class="portal-panel" id="portalMaintenance"><div class="card-head" style="padding-left:0"><h2>Maintenance requests</h2></div><div id="tenantMaintenanceList"></div><form class="portal-form" id="tenantMaintenanceForm"><h3 style="margin:0 0 14px;font-size:13px">Submit a request</h3><div class="field"><label for="tenantIssue">What needs attention?</label><input id="tenantIssue" required placeholder="e.g. Kitchen tap is leaking"></div><div class="field"><label for="tenantIssueDetails">Details</label><textarea id="tenantIssueDetails" placeholder="Share helpful details for the property manager"></textarea></div><div class="portal-action-row"><button class="primary-btn" type="submit">Send request</button></div></form></section>
-              <section class="portal-panel" id="portalProfile"><div class="card-head" style="padding-left:0"><h2>Contact details</h2></div><form class="portal-form" id="tenantProfileForm"><div class="field"><label for="tenantProfileEmail">Email address</label><input id="tenantProfileEmail" type="email" required></div><div class="field"><label for="tenantProfilePhone">Phone number</label><input id="tenantProfilePhone" type="tel"></div><div class="portal-action-row"><button class="primary-btn" type="submit">Save contact details</button></div></form></section>
+              <section class="portal-panel" id="portalProfile"><div class="card-head" style="padding-left:0"><h2>Contact details</h2></div><form class="portal-form" id="tenantProfileForm"><div class="field"><label for="tenantProfileEmail">Email address (managed by your landlord)</label><input id="tenantProfileEmail" type="email" readonly></div><div class="field"><label for="tenantProfilePhone">Phone number</label><input id="tenantProfilePhone" type="tel"></div><div class="portal-action-row"><button class="primary-btn" type="submit">Save phone number</button></div></form></section>
             </div>
           </div>
         </section>
@@ -900,6 +902,9 @@
   <script>
     const parseJSON = (value, fallback) => { try { return JSON.parse(value) || fallback; } catch (_) { return fallback; } };
     const accounts = [];
+    let tenantAccessToken = new URLSearchParams(location.search).get("tenant_access") || "";
+    let tenantPortalAccess = null;
+    if (tenantAccessToken) history.replaceState(null,"",location.pathname + location.hash);
     const storedAuthSession = parseJSON(sessionStorage.getItem("keyflow_auth_session"), null);
     const hasWorkspaceAccount = account => {
       const status = account?.subscription?.status;
@@ -2075,12 +2080,16 @@
       renderPortalSubscription();
     }));
     const authError = sessionStorage.getItem("keyflow_auth_error");
-    if (authError) {
+    if (authError && !tenantAccessToken) {
       sessionStorage.removeItem("keyflow_auth_error");
       openPublicAuth("signin");
       showAuthMessage(authError);
     }
-    if (storedAuthSession?.token) {
+    if (tenantAccessToken) {
+      document.body.classList.add("auth-checking");
+      document.getElementById("publicShell").hidden = true;
+      openTenantPortalFromLink(tenantAccessToken).catch(showTenantPortalLinkError);
+    } else if (storedAuthSession?.token) {
       document.body.classList.add("auth-checking");
       callAppsScript("verifySession",{token:storedAuthSession.token}).then(result => {
         if (result.user.id !== storedAuthSession.id) throw new Error("This session does not match your account.");
@@ -2127,6 +2136,44 @@
           showAuthMessage(error.message || "Could not verify your account.");
         }
       });
+    }
+
+    async function openTenantPortalFromLink(token) {
+      const result = await callAppsScript("loadTenantPortal",{token:token});
+      if (!Array.isArray(result.tenant) || result.tenant.length < 8 ||
+          !Array.isArray(result.payments) || !Array.isArray(result.documents) ||
+          !Array.isArray(result.maintenance)) {
+        throw new Error("The tenant portal returned incomplete data. Ask your landlord to generate a new link.");
+      }
+      tenantPortalAccess = {
+        token:token,
+        tenant:result.tenant,
+        payments:result.payments,
+        documents:result.documents,
+        maintenance:result.maintenance
+      };
+      tenants = [result.tenant];
+      payments = result.payments;
+      documents = result.documents;
+      maintenance = result.maintenance;
+      currentTenantEmail = String(result.tenant[1] || "").toLowerCase();
+      activeAccount = null;
+      workspaceReadOnly = false;
+      document.getElementById("publicShell").hidden = true;
+      document.body.classList.add("app-open","tenant-mode");
+      document.body.classList.remove("auth-checking");
+      switchPortalPanel("portalHome");
+      navigate("tenantPortal");
+      renderTenantPortal();
+    }
+
+    function showTenantPortalLinkError(error) {
+      document.getElementById("publicShell").hidden = false;
+      document.body.classList.remove("auth-checking","app-open","tenant-mode");
+      document.getElementById("publicAuthTitle").textContent = "Tenant portal link unavailable";
+      publicAuthBody.innerHTML = `<div class="checkout-summary"><strong>This link could not be opened.</strong><span>${escapeHtml(error?.message || "It may have expired or been revoked. Ask your landlord to generate a new link.")}</span></div><button class="primary-btn" type="button" id="closeTenantLinkError">Close</button>`;
+      document.getElementById("closeTenantLinkError").addEventListener("click",closePublicAuth);
+      publicAuthLayer.classList.add("open");
     }
 
     function emptyState(text) { return `<div class="empty-state"><strong>No ${text} yet</strong>Add a record to get started.</div>`; }
@@ -2597,7 +2644,7 @@
       document.querySelectorAll(".portal-tab").forEach(tab => tab.classList.toggle("active",tab.dataset.portalTab === panelId));
     }
     function currentTenant() {
-      return tenants.find(tenant => String(tenant[1] || "").toLowerCase() === currentTenantEmail) || null;
+      return tenantPortalAccess ? tenantPortalAccess.tenant : null;
     }
     function updateShellProfile() {
       const tenant = currentTenant();
@@ -2623,7 +2670,8 @@
       if (!tenant) {
         currentTenantEmail = null;
         updateShellProfile();
-        document.getElementById("tenantLogin").style.display = "grid";
+        document.getElementById("tenantLogin").style.display =
+          activeAccount?.accountType === "landlord" ? "grid" : "none";
         document.getElementById("tenantPortalDashboard").style.display = "none";
         return;
       }
@@ -2651,58 +2699,159 @@
       document.getElementById("tenantProfileEmail").value = tenant[1] || "";
       document.getElementById("tenantProfilePhone").value = tenant[7] || "";
     }
-    document.getElementById("tenantLoginForm").addEventListener("submit",event => {
+    document.getElementById("tenantLinkForm").addEventListener("submit",async event => {
       event.preventDefault();
-      const email = document.getElementById("tenantLoginEmail").value.trim().toLowerCase();
-      const tenant = tenants.find(record => String(record[1] || "").toLowerCase() === email);
-      const message = document.getElementById("tenantLoginMessage");
-      if (!tenant) {
-        message.textContent = tenants.length ? "We couldn’t find a tenant profile with that email. Check the address or contact your landlord." : "There are no tenant profiles yet. Ask your landlord to add you first.";
+      const message = document.getElementById("tenantLinkMessage");
+      const email = document.getElementById("tenantLinkEmail").value.trim().toLowerCase();
+      const output = document.getElementById("tenantLinkResult");
+      message.textContent = "";
+      output.hidden = true;
+      if (!activeAccount || activeAccount.accountType !== "landlord") {
+        message.textContent = "Sign in to a Landlord workspace to generate tenant access links.";
         return;
       }
-      currentTenantEmail = tenant[1].toLowerCase();
+      const button = event.currentTarget.querySelector('button[type="submit"]');
+      button.disabled = true;
+      const originalLabel = button.textContent;
+      button.textContent = "Generating...";
+      try {
+        const authSession = parseJSON(sessionStorage.getItem("keyflow_auth_session"),null);
+        if (!authSession?.token) throw new Error("Sign in again before generating a tenant link.");
+        const result = await callAppsScript("createTenantPortalLink",{token:authSession.token,email:email});
+        const linkUrl = new URL(location.pathname,location.origin);
+        linkUrl.searchParams.set("tenant_access",result.token);
+        const link = linkUrl.href;
+        const expiry = new Date(result.expiresAt);
+        document.getElementById("tenantAccessLink").value = link;
+        document.getElementById("tenantLinkExpiry").textContent =
+          `This link expires ${expiry.toLocaleDateString()}. Generating another link for this email revokes this one.`;
+        const messageText = `Your Clasten Homes tenant portal link: ${link}`;
+        const emailUrl = new URL(`mailto:${encodeURIComponent(email)}`);
+        emailUrl.searchParams.set("subject","Your tenant portal access");
+        emailUrl.searchParams.set("body",`Hello,\n\nUse this link to open your tenant portal. No password or code is needed:\n${link}\n\nThis link expires ${expiry.toLocaleDateString()}.`);
+        document.getElementById("emailTenantLink").href = emailUrl.href;
+        document.getElementById("whatsappTenantLink").href =
+          `https://wa.me/?text=${encodeURIComponent(messageText)}`;
+        output.hidden = false;
+        showToast("Tenant portal link generated.");
+      } catch (error) {
+        message.textContent = error.message || "Could not generate the tenant portal link.";
+      } finally {
+        button.disabled = false;
+        button.textContent = originalLabel;
+      }
+    });
+    document.getElementById("revokeTenantLink").addEventListener("click",async () => {
+      const email = document.getElementById("tenantLinkEmail").value.trim().toLowerCase();
+      const message = document.getElementById("tenantLinkMessage");
       message.textContent = "";
-      switchPortalPanel("portalHome");
-      renderTenantPortal();
+      if (!activeAccount || activeAccount.accountType !== "landlord") {
+        message.textContent = "Sign in to a Landlord workspace to revoke tenant links.";
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        message.textContent = "Enter the tenant email address first.";
+        return;
+      }
+      const button = document.getElementById("revokeTenantLink");
+      button.disabled = true;
+      try {
+        const authSession = parseJSON(sessionStorage.getItem("keyflow_auth_session"),null);
+        if (!authSession?.token) throw new Error("Sign in again before revoking a tenant link.");
+        const result = await callAppsScript("revokeTenantPortalLink",{token:authSession.token,email:email});
+        document.getElementById("tenantLinkResult").hidden = true;
+        message.textContent = result.revoked
+          ? "The tenant portal link has been revoked."
+          : "There is no active portal link for this email.";
+      } catch (error) {
+        message.textContent = error.message || "Could not revoke the tenant portal link.";
+      } finally {
+        button.disabled = false;
+      }
+    });
+    document.getElementById("copyTenantLink").addEventListener("click",async () => {
+      try {
+        await navigator.clipboard.writeText(document.getElementById("tenantAccessLink").value);
+        showToast("Tenant portal link copied.");
+      } catch (_) {
+        showToast("Could not copy the link. Select and copy it manually.");
+      }
     });
     document.getElementById("tenantLogout").addEventListener("click",() => {
+      if (tenantAccessToken) {
+        tenantAccessToken = "";
+        tenantPortalAccess = null;
+        tenants = [];
+        payments = [];
+        documents = [];
+        maintenance = [];
+        currentTenantEmail = null;
+        document.body.classList.remove("tenant-mode","app-open");
+        document.getElementById("publicShell").hidden = false;
+        return;
+      }
       currentTenantEmail = null;
-      document.getElementById("tenantLoginForm").reset();
-      document.getElementById("tenantLoginMessage").textContent = "";
+      document.getElementById("tenantLinkForm").reset();
+      document.getElementById("tenantLinkMessage").textContent = "";
       renderTenantPortal();
       showToast("You’ve signed out");
     });
     document.querySelectorAll(".portal-tab").forEach(tab => tab.addEventListener("click",() => switchPortalPanel(tab.dataset.portalTab)));
-    document.getElementById("tenantProfileForm").addEventListener("submit",event => {
+    document.getElementById("tenantProfileForm").addEventListener("submit",async event => {
       event.preventDefault();
       if (workspaceReadOnly) return;
       const tenant = currentTenant();
       if (!tenant) return;
-      const email = document.getElementById("tenantProfileEmail").value.trim().toLowerCase();
-      if (tenants.some(record => record !== tenant && String(record[1] || "").toLowerCase() === email)) {
-        showToast("That email is already used by another tenant");
+      if (!tenantPortalAccess?.token) {
+        showToast("A valid tenant portal link is required to update contact details.");
         return;
       }
-      tenant[1] = email;
-      tenant[7] = document.getElementById("tenantProfilePhone").value.trim();
-      currentTenantEmail = email;
-      saveData();
-      refreshAll();
-      showToast("Contact details updated");
+      const phone = document.getElementById("tenantProfilePhone").value.trim();
+      const button = event.currentTarget.querySelector('button[type="submit"]');
+      button.disabled = true;
+      try {
+        const result = await callAppsScript("updateTenantPortalProfile",{
+          token:tenantPortalAccess.token,
+          phone:phone
+        });
+        tenant[7] = result.phone;
+        renderTenantPortal();
+        showToast("Contact details updated.");
+      } catch (error) {
+        showToast(error.message || "Could not update your contact details.");
+      } finally {
+        button.disabled = false;
+      }
     });
-    document.getElementById("tenantMaintenanceForm").addEventListener("submit",event => {
+    document.getElementById("tenantMaintenanceForm").addEventListener("submit",async event => {
       event.preventDefault();
       if (workspaceReadOnly) return;
       const tenant = currentTenant();
       if (!tenant) return;
       const title = document.getElementById("tenantIssue").value.trim();
       if (!title) { showToast("Describe the maintenance issue first"); return; }
-      maintenance.push([title,tenant[2],"Normal",tenant[0],"Pending",new Date().toLocaleDateString("en-NG"),document.getElementById("tenantIssueDetails").value.trim()]);
-      saveData();
-      event.target.reset();
-      refreshAll();
-      switchPortalPanel("portalMaintenance");
-      showToast("Maintenance request sent to your landlord");
+      if (!tenantPortalAccess?.token) {
+        showToast("A valid tenant portal link is required to submit a maintenance request.");
+        return;
+      }
+      const submitButton = event.currentTarget.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
+      try {
+        const result = await callAppsScript("submitTenantMaintenance",{
+          token:tenantPortalAccess.token,
+          title:title,
+          details:document.getElementById("tenantIssueDetails").value.trim()
+        });
+        maintenance.push(result.request);
+        event.currentTarget.reset();
+        renderTenantPortal();
+        switchPortalPanel("portalMaintenance");
+        showToast("Maintenance request submitted.");
+      } catch (error) {
+        showToast(error.message || "Could not submit the maintenance request.");
+      } finally {
+        submitButton.disabled = false;
+      }
     });
 
     const tableSortDirections = new WeakMap();
