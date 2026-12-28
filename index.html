@@ -1751,7 +1751,7 @@
           if (!GOOGLE_SHEETS_WEB_APP_URL) throw new Error("The inquiry service is not configured. Please try again later.");
           const result = await callAppsScript("inquiry",inquiry);
           const notificationWarning = result.notificationWarning || "";
-          const status = `Your request was added to the connected Google Sheet.${notificationWarning ? ` ${notificationWarning}` : ""}`;
+          const status = `${isDemo ? "Thanks for requesting a demo. We’ll contact you shortly." : "Thanks for your message. We’ll get back to you shortly."}${notificationWarning ? ` ${notificationWarning}` : ""}`;
           publicAuthBody.innerHTML = `<div class="checkout-summary"><strong>${isDemo ? "Demo request submitted" : "Message submitted"}</strong><span>${status}</span></div><button class="primary-btn" type="button" id="closeInquirySuccess">Done</button>`;
           document.getElementById("closeInquirySuccess").addEventListener("click",closePublicAuth);
         } catch (error) {

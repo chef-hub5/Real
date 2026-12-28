@@ -1673,10 +1673,11 @@ function saveInquiry_(data) {
       !isValidEmail_(email) || !message || message.length > 5000 || business.length > 160) {
     throw new Error("Provide a valid inquiry type, name, email, and message.");
   }
-  const sheet = sheetWithHeaders_("Inquiries", [
-    "Submitted at", "Type", "Name", "Email", "Business", "Message"
+  const sheetName = type === "demo" ? "Demo Requests" : "Contact Messages";
+  const sheet = sheetWithHeaders_(sheetName, [
+    "Submitted at", "Name", "Email", "Business", "Message"
   ]);
-  sheet.appendRow([new Date(), type, name, email, business, message]);
+  sheet.appendRow([new Date(), name, email, business, message]);
   const warnings = [];
   const subject = type === "demo" ? "New Clasten Homes demo request" : "New Clasten Homes contact message";
   const adminBody = "Type: " + type + "\nName: " + name + "\nEmail: " + email +
