@@ -848,6 +848,18 @@ function workspaceCellValue_(value) {
   return /^[=+\-@]/.test(text) ? "'" + text : text;
 }
 
+function formatWorkspaceDate_(value) {
+  if (value === null || value === undefined || value === "") return "not specified";
+  const text = String(value);
+  const date = value instanceof Date
+    ? value
+    : /^\d{4}-\d{2}-\d{2}$/.test(text)
+      ? Utilities.parseDate(text, Session.getScriptTimeZone(), "yyyy-MM-dd")
+      : new Date(value);
+  if (isNaN(date.getTime())) return String(value);
+  return Utilities.formatDate(date, Session.getScriptTimeZone(), "d MMM yyyy");
+}
+
 function workspaceRecords_(workspace, key, maxRecords) {
   const records = workspace[key];
   if (!Array.isArray(records) || records.length > maxRecords) {
@@ -1580,7 +1592,7 @@ function sendTenantReminder_(data) {
     }
     tenantName = String(tenant[0]);
     propertyName = String(payment[1] || "");
-    const dueDate = String(payment[2] || "not specified");
+    const dueDate = formatWorkspaceDate_(payment[2]);
     const amount = String(payment[3] || "0");
     const overdue = String(payment[5] || "").toLowerCase() === "overdue" ||
       (payment[2] && new Date(payment[2]).getTime() < new Date(new Date().toDateString()).getTime());
@@ -1615,7 +1627,7 @@ function sendTenantReminder_(data) {
   propertyName = String(lease[1] || "");
   subject = "Lease renewal reminder";
   body = "Hello " + tenantName + ",\n\n" +
-    "Your lease for " + propertyName + " is scheduled to end on " + String(lease[3]) +
+    "Your lease for " + propertyName + " is scheduled to end on " + formatWorkspaceDate_(lease[3]) +
     ". Please contact your landlord to discuss renewal or next steps.\n\nThank you.";
   MailApp.sendEmail({ to: leaseTenant[1], subject: subject, body: body });
   return { ok: true };

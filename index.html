@@ -1059,6 +1059,27 @@
       return queueWorkspaceSync();
     };
     const formatNaira = value => "₦" + Number(value || 0).toLocaleString("en-NG");
+    function parseWorkspaceDate(value) {
+      if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+      const text = String(value ?? "").trim();
+      if (!text) return null;
+      const dateOnly = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const date = dateOnly
+        ? new Date(Number(dateOnly[1]),Number(dateOnly[2]) - 1,Number(dateOnly[3]))
+        : new Date(text);
+      return Number.isNaN(date.getTime()) ? null : date;
+    }
+    function formatDateDisplay(value) {
+      const date = parseWorkspaceDate(value);
+      return date
+        ? date.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})
+        : String(value ?? "");
+    }
+    function formatDateInputValue(value) {
+      const date = parseWorkspaceDate(value);
+      if (!date) return "";
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+    }
     const initials = name => name.split(" ").map(n => n[0]).join("");
     const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g,char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
     const badge = value => {
@@ -1193,7 +1214,7 @@
         ? activeAccount.subscription?.trialEndsAt || ""
         : activeAccount.subscription?.endsAt || "");
       const dateText = Number.isFinite(endDate)
-        ? new Date(endDate).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"})
+        ? formatDateDisplay(new Date(endDate))
         : "";
       const dateLabel = isTrial
         ? hasAccess ? "Trial ends" : "Trial ended"
@@ -2293,24 +2314,26 @@
     }
     function renderTenants(filter="", status="All leases") {
       const filtered = tenants.map((r,i) => ({r,i})).filter(x => x.r.join(" ").toLowerCase().includes(filter.toLowerCase()) && (status === "All leases" || x.r[4] === status));
-      tableRows("tenantRows", filtered, x => { const r=x.r,i=x.i; return `<tr><td><div class="person"><div class="avatar">${escapeHtml(initials(r[0]))}</div><div><strong>${escapeHtml(r[0])}</strong><span>${escapeHtml(r[1] || "No email")}</span></div></div></td><td>${escapeHtml(r[2])}</td><td>${escapeHtml(r[3])}</td><td>${badge(r[4] || "Active")}</td><td><strong>${formatNaira(r[5])}</strong></td><td>${escapeHtml(r[6] || "-")}</td><td>${actionButtons("tenants",i)}</td></tr>`; });
+      tableRows("tenantRows", filtered, x => { const r=x.r,i=x.i; return `<tr><td><div class="person"><div class="avatar">${escapeHtml(initials(r[0]))}</div><div><strong>${escapeHtml(r[0])}</strong><span>${escapeHtml(r[1] || "No email")}</span></div></div></td><td>${escapeHtml(r[2])}</td><td>${escapeHtml(r[3])}</td><td>${badge(r[4] || "Active")}</td><td><strong>${formatNaira(r[5])}</strong></td><td>${escapeHtml(r[6] ? formatDateDisplay(r[6]) : "-")}</td><td>${actionButtons("tenants",i)}</td></tr>`; });
     }
     function renderLeases(filter="", status="All statuses") {
       const filtered = leases.map((r,i) => ({r,i})).filter(x => x.r.join(" ").toLowerCase().includes(filter.toLowerCase()) && (status === "All statuses" || x.r[5] === status));
-      tableRows("leaseRows", filtered, x => { const r=x.r,i=x.i; const reminder = activeAccount?.accountType === "landlord" && !workspaceReadOnly && isLeaseRenewalDue(r) ? `<button class="link-btn" onclick="sendTenantReminder('renewal',${i},this)">Send renewal reminder</button>` : ""; return `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(r[2])}</td><td>${escapeHtml(r[3])}</td><td><strong>${formatNaira(r[4])}</strong></td><td>${badge(r[5])}</td><td>${reminder}${actionButtons("leases",i)}</td></tr>`; });
+      tableRows("leaseRows", filtered, x => { const r=x.r,i=x.i; const reminder = activeAccount?.accountType === "landlord" && !workspaceReadOnly && isLeaseRenewalDue(r) ? `<button class="link-btn" onclick="sendTenantReminder('renewal',${i},this)">Send renewal reminder</button>` : ""; return `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(formatDateDisplay(r[2]))}</td><td>${escapeHtml(formatDateDisplay(r[3]))}</td><td><strong>${formatNaira(r[4])}</strong></td><td>${badge(r[5])}</td><td>${reminder}${actionButtons("leases",i)}</td></tr>`; });
     }
     function renderPayments(filter="", status="All statuses") {
       const filtered = payments.map((r,i) => ({r,i})).filter(x => x.r.join(" ").toLowerCase().includes(filter.toLowerCase()) && (status === "All statuses" || x.r[5] === status));
-      tableRows("paymentRows", filtered, x => { const r=x.r,i=x.i; const reminder = activeAccount?.accountType === "landlord" && String(r[5]).toLowerCase() !== "paid" && !workspaceReadOnly ? `<button class="link-btn" onclick="sendTenantReminder('rent',${i},this)">${isPaymentOverdue(r) ? "Send overdue notice" : "Send rent reminder"}</button>` : ""; return `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(r[2])}</td><td><strong>${formatNaira(r[3])}</strong></td><td>${escapeHtml(r[4])}</td><td>${badge(r[5])}</td><td><div class="actions"><button class="table-action" title="View payment record for ${escapeHtml(r[0])}" onclick="showPaymentRecord(${i})">▣</button>${reminder}${actionButtons("payments",i)}</div></td></tr>`; });
+      tableRows("paymentRows", filtered, x => { const r=x.r,i=x.i; const reminder = activeAccount?.accountType === "landlord" && String(r[5]).toLowerCase() !== "paid" && !workspaceReadOnly ? `<button class="link-btn" onclick="sendTenantReminder('rent',${i},this)">${isPaymentOverdue(r) ? "Send overdue notice" : "Send rent reminder"}</button>` : ""; return `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(formatDateDisplay(r[2]))}</td><td><strong>${formatNaira(r[3])}</strong></td><td>${escapeHtml(r[4])}</td><td>${badge(r[5])}</td><td><div class="actions"><button class="table-action" title="View payment record for ${escapeHtml(r[0])}" onclick="showPaymentRecord(${i})">▣</button>${reminder}${actionButtons("payments",i)}</div></td></tr>`; });
     }
     function isPaymentOverdue(payment) {
       if (String(payment[5] || "").toLowerCase() === "overdue") return true;
-      const dueDate = new Date(String(payment[2] || ""));
+      const dueDate = parseWorkspaceDate(payment[2]);
+      if (!dueDate) return false;
       return Number.isFinite(dueDate.getTime()) && dueDate.getTime() < new Date(new Date().toDateString()).getTime();
     }
     function isLeaseRenewalDue(lease) {
       if (String(lease[5] || "").toLowerCase() === "ended") return false;
-      const endDate = new Date(String(lease[3] || ""));
+      const endDate = parseWorkspaceDate(lease[3]);
+      if (!endDate) return false;
       const daysUntilEnd = Math.ceil((endDate.getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
       return Number.isFinite(endDate.getTime()) && daysUntilEnd >= 0 && daysUntilEnd <= 90;
     }
@@ -2342,7 +2365,7 @@
     }
     function renderMaintenance(filter="", priority="All priorities") {
       const filtered = maintenance.map((r,i) => ({r,i})).filter(x => x.r.join(" ").toLowerCase().includes(filter.toLowerCase()) && (priority === "All priorities" || x.r[2] === priority));
-      tableRows("maintenanceRows", filtered, x => { const r=x.r,i=x.i; return `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(r[3])}</td><td>${badge(r[2])}</td><td>${badge(r[4])}</td><td>${escapeHtml(r[5])}</td><td>${actionButtons("maintenance",i)}</td></tr>`; });
+      tableRows("maintenanceRows", filtered, x => { const r=x.r,i=x.i; return `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(r[3])}</td><td>${badge(r[2])}</td><td>${badge(r[4])}</td><td>${escapeHtml(formatDateDisplay(r[5]))}</td><td>${actionButtons("maintenance",i)}</td></tr>`; });
     }
     function renderMaintenanceNotifications() {
       const count = maintenance.filter(request =>
@@ -2360,7 +2383,7 @@
         .slice(-8)
         .reverse();
       document.getElementById("notificationItems").innerHTML = activeRequests.length
-        ? activeRequests.map(({record,index}) => `<button class="notification-item" type="button" data-maintenance-index="${index}"><span><strong>${escapeHtml(record[0])}</strong><small>${escapeHtml(record[3])} · ${escapeHtml(record[1])} · ${escapeHtml(record[5])}</small></span>${badge(record[4])}</button>`).join("")
+        ? activeRequests.map(({record,index}) => `<button class="notification-item" type="button" data-maintenance-index="${index}"><span><strong>${escapeHtml(record[0])}</strong><small>${escapeHtml(record[3])} · ${escapeHtml(record[1])} · ${escapeHtml(formatDateDisplay(record[5]))}</small></span>${badge(record[4])}</button>`).join("")
         : `<div class="empty-state" style="padding:20px 8px"><strong>No open maintenance requests</strong>New tenant requests will appear here.</div>`;
     }
     function scheduleMaintenanceNotificationRefresh(delay=PORTAL_REFRESH_INTERVAL_MS) {
@@ -2412,7 +2435,7 @@
             openLink = `<a class="link-btn" href="${escapeHtml(parsedUrl.href)}" target="_blank" rel="noopener">Open</a> `;
           }
         } catch (_) {}
-        return `<tr><td><strong>${escapeHtml(name)}</strong></td><td>${escapeHtml(related)}</td><td>${escapeHtml(uploadedBy)}</td><td>${escapeHtml(date)}</td><td>${escapeHtml(size)}</td><td>${openLink}${actionButtons("documents",item.index)}</td></tr>`;
+        return `<tr><td><strong>${escapeHtml(name)}</strong></td><td>${escapeHtml(related)}</td><td>${escapeHtml(uploadedBy)}</td><td>${escapeHtml(formatDateDisplay(date))}</td><td>${escapeHtml(size)}</td><td>${openLink}${actionButtons("documents",item.index)}</td></tr>`;
       });
     }
     let realEstatePortalConfigured = false;
@@ -2425,7 +2448,9 @@
         const rows = realEstateData[key].map((record,index) => ({record,index}))
           .filter(item => item.record.join(" ").toLowerCase().includes(query));
         body.innerHTML = rows.length ? rows.map(item => `<tr>${item.record.map((value,index) =>
-          `<td>${realEstateConfigs[key].headers[index].includes("(NGN)") && value !== "" ? formatNaira(value) : escapeHtml(value)}</td>`
+          `<td>${realEstateConfigs[key].headers[index].includes("(NGN)") && value !== ""
+            ? formatNaira(value)
+            : escapeHtml(realEstateConfigs[key].fields[index]?.[1] === "date" ? formatDateDisplay(value) : value)}</td>`
         ).join("")}<td>${actionButtons(key,item.index)}</td></tr>`).join("")
           : `<tr><td colspan="${realEstateConfigs[key].headers.length + 1}"><div class="empty-state"><strong>No ${realEstateConfigs[key].title.toLowerCase()} yet</strong>Add one to get started.</div></td></tr>`;
       });
@@ -2485,7 +2510,7 @@
       const rows = records.map((record,index) => ({record,index}))
         .filter(item => item.record.join(" ").toLowerCase().includes(query));
       body.innerHTML = rows.length ? rows.map(item =>
-        `<tr>${item.record.map(value => `<td>${escapeHtml(value)}</td>`).join("")}<td>${actionButtons(type,item.index)}</td></tr>`
+        `<tr>${item.record.map((value,index) => `<td>${escapeHtml(config.fields[index]?.[1] === "date" ? formatDateDisplay(value) : value)}</td>`).join("")}<td>${actionButtons(type,item.index)}</td></tr>`
       ).join("") : `<tr><td colspan="${config.headers.length + 1}"><div class="empty-state"><strong>No ${escapeHtml(config.title.toLowerCase())} yet</strong>Add one to get started.</div></td></tr>`;
     }
     function renderOverviewActivity(targetId, entries, emptyTitle, emptyText) {
@@ -2495,7 +2520,7 @@
         <div class="activity-row">
           <span class="dot-icon">${escapeHtml(entry.icon || "•")}</span>
           <div class="activity-copy"><strong>${escapeHtml(entry.title)}</strong><span>${escapeHtml(entry.detail || "")}</span></div>
-          <span class="activity-time">${escapeHtml(entry.time || "")}</span>
+          <span class="activity-time">${escapeHtml(formatDateDisplay(entry.time || ""))}</span>
         </div>`).join("") :
         `<div class="empty-state"><strong>${escapeHtml(emptyTitle)}</strong>${escapeHtml(emptyText)}</div>`;
     }
@@ -2684,11 +2709,13 @@
       const paidPayments = payments.filter(p => p[5] === "Paid");
       const paid = paidPayments.reduce((sum,p) => sum + Number(p[3] || 0), 0);
       const monthRevenue = paidPayments.filter(p => {
-        const date = new Date(p[2] + "T00:00:00");
+        const date = parseWorkspaceDate(p[2]);
+        if (!date) return false;
         return !Number.isNaN(date.getTime()) && date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
       }).reduce((sum,p) => sum + Number(p[3] || 0), 0);
       const yearRevenue = paidPayments.filter(p => {
-        const date = new Date(p[2] + "T00:00:00");
+        const date = parseWorkspaceDate(p[2]);
+        if (!date) return false;
         return !Number.isNaN(date.getTime()) && date.getFullYear() === now.getFullYear();
       }).reduce((sum,p) => sum + Number(p[3] || 0), 0);
       const totalUnits = properties.reduce((sum,p) => sum + Number(p.units || 0), 0);
@@ -2708,8 +2735,8 @@
       document.getElementById("reportNOI").textContent = formatNaira(paid);
       const endLimit = new Date(now.getFullYear(),now.getMonth(),now.getDate()+90);
       const upcomingLeases = leases.filter(lease => {
-        const endDate = new Date(lease[3] + "T00:00:00");
-        return lease[5] !== "Ended" && !Number.isNaN(endDate.getTime()) && endDate >= new Date(now.getFullYear(),now.getMonth(),now.getDate()) && endDate <= endLimit;
+        const endDate = parseWorkspaceDate(lease[3]);
+        return lease[5] !== "Ended" && endDate && endDate >= new Date(now.getFullYear(),now.getMonth(),now.getDate()) && endDate <= endLimit;
       });
       const urgentRequests = maintenance.filter(item => item[2] === "Urgent" && item[4] !== "Resolved").length;
       const allPayments = payments.reduce((sum,p) => sum + Number(p[3] || 0),0);
@@ -2723,8 +2750,8 @@
       const year = now.getFullYear();
       const monthTotals = Array(12).fill(0);
       paidPayments.forEach(p => {
-        const date = new Date(p[2] + "T00:00:00");
-        if (!Number.isNaN(date.getTime()) && date.getFullYear() === year) monthTotals[date.getMonth()] += Number(p[3] || 0);
+        const date = parseWorkspaceDate(p[2]);
+        if (date && date.getFullYear() === year) monthTotals[date.getMonth()] += Number(p[3] || 0);
       });
       const peak = Math.max(...monthTotals, 1);
       document.getElementById("chartBars").innerHTML = monthTotals.map((amount,index) => `<div class="bar ${index === now.getMonth() ? "current" : ""}" title="${formatNaira(amount)}" style="height:${amount ? Math.max(4,amount / peak * 100) : 0}%"></div>`).join("");
@@ -2738,7 +2765,7 @@
         ...maintenance.slice(-2).reverse().map(m => ({icon:"⌂",title:"Maintenance request",detail:`${m[0]} — ${m[1]}`,time:m[5]})),
         ...tenants.slice(-2).reverse().map(t => ({icon:"+",title:"Tenant added",detail:`${t[0]} — ${t[2]}`,time:"Recently"}))
       ].slice(0,4);
-      document.getElementById("recentActivity").innerHTML = recent.length ? recent.map(item => `<div class="activity-row"><span class="dot-icon">${item.icon}</span><div class="activity-copy"><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.detail)}</span></div><span class="activity-time">${escapeHtml(item.time || "")}</span></div>`).join("") : `<div class="empty-state"><strong>No recent activity</strong>New records and payments will appear here.</div>`;
+      document.getElementById("recentActivity").innerHTML = recent.length ? recent.map(item => `<div class="activity-row"><span class="dot-icon">${item.icon}</span><div class="activity-copy"><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.detail)}</span></div><span class="activity-time">${escapeHtml(item.time && item.time !== "Recently" ? formatDateDisplay(item.time) : item.time || "")}</span></div>`).join("") : `<div class="empty-state"><strong>No recent activity</strong>New records and payments will appear here.</div>`;
       renderSetupSteps();
     }
     function renderSetupSteps() {
@@ -2814,10 +2841,10 @@
       ).reverse();
       notice.hidden = statusUpdates.length === 0;
       notice.innerHTML = statusUpdates.length
-        ? `<h3>Maintenance updates</h3>${statusUpdates.map(request => `<div class="tenant-notification"><div><strong>${escapeHtml(request[0])}</strong><small>${escapeHtml(request[1])} · ${escapeHtml(request[5])}${request[6] ? ` · ${escapeHtml(request[6])}` : ""}</small></div>${badge(request[4])}</div>`).join("")}`
+        ? `<h3>Maintenance updates</h3>${statusUpdates.map(request => `<div class="tenant-notification"><div><strong>${escapeHtml(request[0])}</strong><small>${escapeHtml(request[1])} · ${escapeHtml(formatDateDisplay(request[5]))}${request[6] ? ` · ${escapeHtml(request[6])}` : ""}</small></div>${badge(request[4])}</div>`).join("")}`
         : "";
       document.getElementById("tenantMaintenanceList").innerHTML = requests.length
-        ? requests.map(request => `<div class="portal-doc"><div><strong>${escapeHtml(request[0])}</strong><small>${escapeHtml(request[1])} · ${escapeHtml(request[5])}</small>${request[6] ? `<small>${escapeHtml(request[6])}</small>` : ""}</div>${badge(request[4])}</div>`).join("")
+        ? requests.map(request => `<div class="portal-doc"><div><strong>${escapeHtml(request[0])}</strong><small>${escapeHtml(request[1])} · ${escapeHtml(formatDateDisplay(request[5]))}</small>${request[6] ? `<small>${escapeHtml(request[6])}</small>` : ""}</div>${badge(request[4])}</div>`).join("")
         : `<div class="empty-state"><strong>No maintenance requests</strong>Submit a request below if something needs attention.</div>`;
     }
     function updateShellProfile() {
@@ -2844,7 +2871,7 @@
         String(doc[6] || "").trim().toLowerCase() === String(tenant?.[1] || "").trim().toLowerCase()
       );
       document.getElementById("tenantDocumentList").innerHTML = tenantDocuments.length
-        ? tenantDocuments.map(doc => `<div class="portal-doc"><div><strong>${escapeHtml(doc[0])}</strong><small>${escapeHtml(doc[3] || "Document")}</small></div>${doc[4] ? `<a class="link-btn" href="${escapeHtml(doc[4])}" target="_blank" rel="noopener">Open</a>` : `<span class="activity-time">Ask your landlord for a copy</span>`}</div>`).join("")
+        ? tenantDocuments.map(doc => `<div class="portal-doc"><div><strong>${escapeHtml(doc[0])}</strong><small>${escapeHtml(doc[3] ? formatDateDisplay(doc[3]) : "Document")}</small></div>${doc[4] ? `<a class="link-btn" href="${escapeHtml(doc[4])}" target="_blank" rel="noopener">Open</a>` : `<span class="activity-time">Ask your landlord for a copy</span>`}</div>`).join("")
         : `<div class="empty-state"><strong>No documents shared yet</strong>Ask your landlord to share a lease or property document.</div>`;
     }
     function renderTenantPortal() {
@@ -2866,13 +2893,13 @@
       document.getElementById("portalRent").textContent = formatNaira(tenant[5]);
       document.getElementById("portalLeaseStatus").textContent = tenant[4] || "—";
       document.getElementById("portalUnitLabel").textContent = `${tenant[2] || "Property"} · Unit ${tenant[3] || "—"}`;
-      document.getElementById("portalNextPayment").textContent = tenant[6] ? `Next payment: ${tenant[6]}` : "Next payment date not set";
+      document.getElementById("portalNextPayment").textContent = tenant[6] ? `Next payment: ${formatDateDisplay(tenant[6])}` : "Next payment date not set";
       const tenantPayments = payments.filter(payment => payment[0] === tenant[0]);
       const due = tenantPayments.filter(payment => payment[5] !== "Paid").reduce((sum,payment) => sum + Number(payment[3] || 0),0);
       document.getElementById("portalBalance").textContent = formatNaira(due);
       document.getElementById("tenantPaymentRows").innerHTML = tenantPayments.length ? tenantPayments.map(payment => {
         const index = payments.indexOf(payment);
-        return `<tr><td>${escapeHtml(payment[2])}</td><td>${escapeHtml(payment[1])}</td><td>${escapeHtml(payment[4])}</td><td><strong>${formatNaira(payment[3])}</strong></td><td>${badge(payment[5])}</td><td><button class="link-btn" onclick="showPaymentRecord(${index})">View</button></td></tr>`;
+        return `<tr><td>${escapeHtml(formatDateDisplay(payment[2]))}</td><td>${escapeHtml(payment[1])}</td><td>${escapeHtml(payment[4])}</td><td><strong>${formatNaira(payment[3])}</strong></td><td>${badge(payment[5])}</td><td><button class="link-btn" onclick="showPaymentRecord(${index})">View</button></td></tr>`;
       }).join("") : `<tr><td colspan="6"><div class="empty-state"><strong>No payment history yet</strong>Your landlord’s payment records will appear here.</div></td></tr>`;
       renderTenantDocuments(tenant);
       renderTenantMaintenance(tenant);
@@ -2904,11 +2931,11 @@
         const expiry = new Date(result.expiresAt);
         document.getElementById("tenantAccessLink").value = link;
         document.getElementById("tenantLinkExpiry").textContent =
-          `This link expires ${expiry.toLocaleDateString()}. Generating another link for this email revokes this one.`;
+          `This link expires ${formatDateDisplay(expiry)}. Generating another link for this email revokes this one.`;
         const messageText = `Your Clasten Homes tenant portal link: ${link}`;
         const emailUrl = new URL(`mailto:${encodeURIComponent(email)}`);
         emailUrl.searchParams.set("subject","Your tenant portal access");
-        emailUrl.searchParams.set("body",`Hello,\n\nUse this link to open your tenant portal. No password or code is needed:\n${link}\n\nThis link expires ${expiry.toLocaleDateString()}.`);
+        emailUrl.searchParams.set("body",`Hello,\n\nUse this link to open your tenant portal. No password or code is needed:\n${link}\n\nThis link expires ${formatDateDisplay(expiry)}.`);
         document.getElementById("emailTenantLink").href = emailUrl.href;
         document.getElementById("whatsappTenantLink").href =
           `https://wa.me/?text=${encodeURIComponent(messageText)}`;
@@ -3210,17 +3237,31 @@
       let record;
       if (propertyAgentConfigs[type]) {
         record = (type === "agentClients" ? agentClients : agentInspections)[index];
-        record.forEach((value,i) => { if (document.getElementById("f"+i)) document.getElementById("f"+i).value = value || ""; });
+        record.forEach((value,i) => {
+          const input = document.getElementById("f"+i);
+          if (input) input.value = propertyAgentConfigs[type].fields[i]?.[1] === "date"
+            ? formatDateInputValue(value)
+            : value || "";
+        });
       } else if (realEstateConfigs[type]) {
         record = realEstateData[type][index];
-        record.forEach((value,i) => { if (document.getElementById("f"+i)) document.getElementById("f"+i).value = value || ""; });
+        record.forEach((value,i) => {
+          const input = document.getElementById("f"+i);
+          if (input) input.value = realEstateConfigs[type].fields[i]?.[1] === "date"
+            ? formatDateInputValue(value)
+            : value || "";
+        });
       } else if (type === "properties") {
         record = properties[index];
         ["name","address","units","occupied","rent","image"].forEach((key,i) => { if (document.getElementById("f"+i)) document.getElementById("f"+i).value = record[key] || ""; });
       } else {
         record = ({tenants,leases,payments,maintenance,documents})[type][index];
         const editableFields = type === "documents" ? record.slice(0,6) : record;
-        editableFields.forEach((value,i) => { if (document.getElementById("f"+i)) document.getElementById("f"+i).value = value || ""; });
+        const dateInputs = {tenants:[6],leases:[2,3],payments:[2],documents:[3]}[type] || [];
+        editableFields.forEach((value,i) => {
+          const input = document.getElementById("f"+i);
+          if (input) input.value = dateInputs.includes(i) ? formatDateInputValue(value) : value || "";
+        });
         if (type === "documents") {
           document.getElementById("documentTenantShare").value = record[6] || "";
         }
@@ -3656,7 +3697,7 @@
         <div class="receipt" id="receiptContent">
           <div class="receipt-head"><div><div class="receipt-brand">Clasten Homes</div><div style="font-size:11px;margin-top:5px">${isPaid ? "Payment receipt" : "Payment record"}</div></div><span class="receipt-status ${statusClass}">${escapeHtml(status)}</span></div>
           <div class="receipt-body">
-            <div style="display:flex;justify-content:space-between;margin-bottom:22px"><div><div class="receipt-label">${isPaid ? "Receipt number" : "Record number"}</div><div class="receipt-value">${recordNumber}</div></div><div style="text-align:right"><div class="receipt-label">Payment date / due date</div><div class="receipt-value">${escapeHtml(p[2] || new Date().toLocaleDateString())}</div></div></div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:22px"><div><div class="receipt-label">${isPaid ? "Receipt number" : "Record number"}</div><div class="receipt-value">${recordNumber}</div></div><div style="text-align:right"><div class="receipt-label">Payment date / due date</div><div class="receipt-value">${escapeHtml(formatDateDisplay(p[2] || new Date()))}</div></div></div>
             <div class="receipt-grid"><div><div class="receipt-label">Tenant</div><div class="receipt-value">${escapeHtml(p[0])}</div></div><div><div class="receipt-label">Property</div><div class="receipt-value">${escapeHtml(p[1])}</div></div><div><div class="receipt-label">Payment method</div><div class="receipt-value">${escapeHtml(p[4])}</div></div><div><div class="receipt-label">Status</div><div class="receipt-value">${escapeHtml(status)}</div></div></div>
             <div class="receipt-total"><span><strong style="display:block;font-size:12px">${isPaid ? "Amount received" : "Amount due"}</strong><span style="font-size:10px;color:var(--muted)">Rent payment</span></span><strong>${formatNaira(p[3])}</strong></div>
           </div>
@@ -3668,7 +3709,7 @@
       const p = payments[index];
       const tenant = tenants.find(t => t[0] === p[0]);
       const subject = encodeURIComponent("Rent payment receipt");
-      const body = encodeURIComponent(`Dear ${p[0]},\n\nYour payment of ${formatNaira(p[3])} for ${p[1]} has been received.\n\nPaid via ${p[4]} on ${p[2]}.\n\nClasten Homes`);
+      const body = encodeURIComponent(`Dear ${p[0]},\n\nYour payment of ${formatNaira(p[3])} for ${p[1]} has been received.\n\nPaid via ${p[4]} on ${formatDateDisplay(p[2])}.\n\nClasten Homes`);
       const email = tenant && tenant[1] ? tenant[1] : "";
       window.location.href = `mailto:${email}?subject=${subject}&body=${body}`;
     }
