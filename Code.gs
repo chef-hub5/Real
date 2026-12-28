@@ -182,6 +182,10 @@ function routeRequest_(data) {
       return loadWorkspace_(data);
     case "uploadDocument":
       return uploadWorkspaceDocument_(data);
+    case "uploadPropertyImage":
+      return uploadPropertyImage_(data);
+    case "sendTenantReminder":
+      return sendTenantReminder_(data);
     case "saveWorkspace":
       return saveWorkspace_(data);
     case "verifySession":
@@ -845,7 +849,7 @@ function writeWorkspaceSheet_(spreadsheet, name, headers, rows) {
   if (rows.length) sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
 }
 
-function readWorkspace_(spreadsheet) {
+function readWorkspace_(spreadsheet, includePropertyAgentData) {
   const properties = workspaceSheetRows_(spreadsheet, "Properties", [
     "Property name", "Address", "Units", "Occupied units", "Monthly rent (NGN)", "Image URL", "Notes"
   ]).map(function(row) {
@@ -884,6 +888,16 @@ function readWorkspace_(spreadsheet) {
   ]).map(function(row) {
     return [row[0] || "", row[2] || "", row[6] || "", row[3] || "", row[4] || "", row[7] || ""];
   });
+  const clients = includePropertyAgentData
+    ? workspaceSheetRows_(spreadsheet, "Clients", [
+      "Client name", "Email", "Phone", "Portfolio / Properties", "Notes"
+    ]).map(function(row) { return row.slice(0, 5); })
+    : [];
+  const inspections = includePropertyAgentData
+    ? workspaceSheetRows_(spreadsheet, "Inspections", [
+      "Property", "Inspection type", "Date", "Time", "Assigned to", "Status", "Notes"
+    ]).map(function(row) { return row.slice(0, 7); })
+    : [];
   const settings = {};
   workspaceSheetRows_(spreadsheet, "Settings", ["Setting", "Value"]).forEach(function(row) {
     if (row[0]) settings[String(row[0])] = row[1] == null ? "" : row[1];
@@ -895,6 +909,8 @@ function readWorkspace_(spreadsheet) {
     payments: payments,
     maintenance: maintenance,
     documents: documents,
+    clients: clients,
+    inspections: inspections,
     settings: settings
   };
 }
@@ -978,10 +994,12 @@ function loadWorkspace_(data) {
   const spreadsheet = workspaceSpreadsheet_(session.user.id);
   const workspace = session.user.accountType === "real_estate_agent"
     ? readRealEstateWorkspace_(spreadsheet)
-    : readWorkspace_(spreadsheet);
+    : readWorkspace_(spreadsheet, session.user.accountType === "property_agent");
   const dataKeys = session.user.accountType === "real_estate_agent"
     ? ["listings", "clients", "leads", "viewings", "deals"]
-    : ["properties", "tenants", "leases", "payments", "maintenance", "documents"];
+    : session.user.accountType === "property_agent"
+      ? ["properties", "tenants", "leases", "payments", "maintenance", "documents", "clients", "inspections"]
+      : ["properties", "tenants", "leases", "payments", "maintenance", "documents"];
   const hasData = dataKeys
     .some(function(key) { return workspace[key].length > 0; }) ||
     Object.keys(workspace.settings).length > 0;
@@ -1057,6 +1075,19 @@ function uploadWorkspaceDocument_(data) {
   if (session.user.accountType === "real_estate_agent") {
     throw new Error("Document uploads are not available in the Real Estate Agent workspace.");
   }
+  return storeWorkspaceFile_(session, data, "document");
+}
+
+function uploadPropertyImage_(data) {
+  const session = verifySession_(data);
+  requireWorkspaceWriteAccess_(session);
+  if (session.user.accountType === "real_estate_agent") {
+    throw new Error("Property image uploads are not available in the Real Estate Agent workspace.");
+  }
+  return storeWorkspaceFile_(session, data, "image");
+}
+
+function storeWorkspaceFile_(session, data, fileType) {
   const fileName = String(data.fileName || "")
     .replace(/[\\/\u0000-\u001f]/g, "_")
     .trim();
@@ -1068,6 +1099,9 @@ function uploadWorkspaceDocument_(data) {
   }
   if (!/^[a-zA-Z0-9.+-]+\/[a-zA-Z0-9.+-]+$/.test(mimeType) || mimeType.length > 128) {
     throw new Error("The selected document has an invalid file type.");
+  }
+  if (fileType === "image" && !/^image\/(jpeg|png|gif|webp)$/.test(mimeType)) {
+    throw new Error("Choose a JPEG, PNG, GIF, or WebP property image.");
   }
   if (!encoded || encoded.length > maxEncodedLength || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
     throw new Error("The selected document is empty, invalid, or larger than 5 MB.");
@@ -1111,10 +1145,84 @@ function uploadWorkspaceDocument_(data) {
   }
   return {
     ok: true,
-    fileUrl: file.getUrl(),
+    fileUrl: fileType === "image"
+      ? "https://drive.google.com/thumbnail?id=" + encodeURIComponent(file.getId()) + "&sz=w1200"
+      : file.getUrl(),
     fileName: file.getName(),
     size: file.getSize()
   };
+}
+
+function sendTenantReminder_(data) {
+  const session = verifySession_(data);
+  requireWorkspaceWriteAccess_(session);
+  if (session.user.accountType !== "landlord") {
+    throw new Error("Rent and lease reminders are available in the Landlord workspace.");
+  }
+  const reminderType = String(data.reminderType || "");
+  const recordIndex = Number(data.recordIndex);
+  if (!Number.isSafeInteger(recordIndex) || recordIndex < 0 ||
+      ["rent", "renewal"].indexOf(reminderType) === -1) {
+    throw new Error("The selected reminder is invalid.");
+  }
+
+  const workspace = readWorkspace_(workspaceSpreadsheet_(session.user.id));
+  let tenantName;
+  let propertyName;
+  let subject;
+  let body;
+  if (reminderType === "rent") {
+    const payment = workspace.payments[recordIndex];
+    if (!payment || String(payment[5] || "").toLowerCase() === "paid") {
+      throw new Error("This payment is unavailable or has already been paid.");
+    }
+    const tenant = workspace.tenants.filter(function(record) {
+      return String(record[0] || "") === String(payment[0] || "");
+    })[0];
+    if (!tenant || !isValidEmail_(String(tenant[1] || ""))) {
+      throw new Error("The tenant does not have a valid email address on file.");
+    }
+    tenantName = String(tenant[0]);
+    propertyName = String(payment[1] || "");
+    const dueDate = String(payment[2] || "not specified");
+    const amount = String(payment[3] || "0");
+    const overdue = String(payment[5] || "").toLowerCase() === "overdue" ||
+      (payment[2] && new Date(payment[2]).getTime() < new Date(new Date().toDateString()).getTime());
+    subject = overdue ? "Overdue rent payment reminder" : "Rent payment reminder";
+    body = "Hello " + tenantName + ",\n\n" +
+      (overdue ? "Our records show that the following rent payment is overdue." :
+        "This is a reminder about the upcoming rent payment.") +
+      "\n\nProperty: " + propertyName +
+      "\nAmount: NGN " + amount +
+      "\nDue date: " + dueDate +
+      "\n\nPlease contact your landlord if you have already made this payment or have any questions.";
+    MailApp.sendEmail({ to: tenant[1], subject: subject, body: body });
+    return { ok: true };
+  }
+
+  const lease = workspace.leases[recordIndex];
+  if (!lease || String(lease[5] || "").toLowerCase() === "ended") {
+    throw new Error("This lease is unavailable or has ended.");
+  }
+  const endDate = new Date(lease[3]);
+  const daysUntilEnd = Math.ceil((endDate.getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
+  if (!Number.isFinite(endDate.getTime()) || daysUntilEnd < 0 || daysUntilEnd > 90) {
+    throw new Error("Renewal reminders are available for leases ending within the next 90 days.");
+  }
+  const leaseTenant = workspace.tenants.filter(function(record) {
+    return String(record[0] || "") === String(lease[0] || "");
+  })[0];
+  if (!leaseTenant || !isValidEmail_(String(leaseTenant[1] || ""))) {
+    throw new Error("The tenant does not have a valid email address on file.");
+  }
+  tenantName = String(leaseTenant[0]);
+  propertyName = String(lease[1] || "");
+  subject = "Lease renewal reminder";
+  body = "Hello " + tenantName + ",\n\n" +
+    "Your lease for " + propertyName + " is scheduled to end on " + String(lease[3]) +
+    ". Please contact your landlord to discuss renewal or next steps.\n\nThank you.";
+  MailApp.sendEmail({ to: leaseTenant[1], subject: subject, body: body });
+  return { ok: true };
 }
 
 function saveWorkspace_(data) {
@@ -1176,6 +1284,16 @@ function saveWorkspace_(data) {
     return [record[0], "", record[1], record[3], record[4], "", record[2], record[5]]
       .map(workspaceCellValue_);
   });
+  const clients = (session.user.accountType === "property_agent"
+    ? workspaceRecords_(workspace, "clients", 10000) : []).map(function(record) {
+    if (!Array.isArray(record) || record.length < 5) throw new Error("A client record is invalid.");
+    return record.slice(0, 5).map(workspaceCellValue_);
+  });
+  const inspections = (session.user.accountType === "property_agent"
+    ? workspaceRecords_(workspace, "inspections", 10000) : []).map(function(record) {
+    if (!Array.isArray(record) || record.length < 7) throw new Error("An inspection record is invalid.");
+    return record.slice(0, 7).map(workspaceCellValue_);
+  });
   const sourceSettings = workspace.settings;
   if (!sourceSettings || typeof sourceSettings !== "object" || Array.isArray(sourceSettings)) {
     throw new Error("Workspace settings are invalid.");
@@ -1208,6 +1326,14 @@ function saveWorkspace_(data) {
     writeWorkspaceSheet_(spreadsheet, "Documents", [
       "Document name", "Type", "Related property / tenant", "Date", "File URL", "Notes", "Uploaded by", "Size"
     ], documents);
+    if (session.user.accountType === "property_agent") {
+      writeWorkspaceSheet_(spreadsheet, "Clients", [
+        "Client name", "Email", "Phone", "Portfolio / Properties", "Notes"
+      ], clients);
+      writeWorkspaceSheet_(spreadsheet, "Inspections", [
+        "Property", "Inspection type", "Date", "Time", "Assigned to", "Status", "Notes"
+      ], inspections);
+    }
     writeWorkspaceSheet_(spreadsheet, "Settings", ["Setting", "Value"], settings);
   } finally {
     lock.releaseLock();
@@ -1445,8 +1571,14 @@ function createUserSpreadsheet_(row) {
     Payments: ["Date", "Tenant", "Property", "Amount (NGN)", "Method", "Status", "Reference"],
     Maintenance: ["Request", "Property", "Priority", "Tenant", "Status", "Submitted", "Details"],
     Documents: ["Document name", "Type", "Related property / tenant", "Date", "File URL", "Notes"],
+    Clients: ["Client name", "Email", "Phone", "Portfolio / Properties", "Notes"],
+    Inspections: ["Property", "Inspection type", "Date", "Time", "Assigned to", "Status", "Notes"],
     Settings: ["Setting", "Value"]
   };
+  if (accountType !== "property_agent") {
+    delete templates.Clients;
+    delete templates.Inspections;
+  }
   const names = Object.keys(templates);
   const sheets = workbook.getSheets();
   sheets[0].setName(names[0]);
@@ -1479,7 +1611,9 @@ function notifyAccountCreation_(row) {
     : accountType === "property_agent" ? "property agent workbook" : "property workbook";
   const workbookTabs = isRealEstateAgent
     ? "listings, clients, leads, viewings, and deals"
-    : "properties, tenants, leases, payments, maintenance, and documents";
+    : accountType === "property_agent"
+      ? "properties, tenants, leases, payments, maintenance, documents, landlord/client portfolios, and inspections"
+      : "properties, tenants, leases, payments, maintenance, and documents";
   const welcomeRole = isRealEstateAgent
     ? "real estate agents"
     : accountType === "property_agent" ? "property agents" : "landlords";

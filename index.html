@@ -734,6 +734,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 1.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-2.6V20a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L7.6 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 6.4 14h-.2v-2.6h.2A1.7 1.7 0 0 0 8 10.4a1.7 1.7 0 0 0-.3-1.9l-.1-.1L9.4 6.6l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 12.4 5v-.2H15V5a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.8 1.8-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2V14H21a1.7 1.7 0 0 0-1.6 1z"/></svg>
           Settings
         </button>
+        <button class="nav-item" data-view="helpSupport">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.5 1.5c-1.1 1.1-2.1 1.3-2.1 3M12 17h.01"/></svg>
+          Help &amp; support
+        </button>
         <div class="profile">
           <div class="avatar" id="shellAvatar">AM</div>
           <div style="min-width:0"><div class="profile-name" id="profileOwner">Landlord</div><div class="profile-role" id="profileRole">Administrator</div></div>
@@ -813,6 +817,19 @@
               <section class="portal-panel" id="portalDocuments"><div class="card-head" style="padding-left:0"><h2>Your documents</h2></div><div id="tenantDocumentList"></div></section>
               <section class="portal-panel" id="portalMaintenance"><div class="card-head" style="padding-left:0"><h2>Maintenance requests</h2></div><div id="tenantMaintenanceList"></div><form class="portal-form" id="tenantMaintenanceForm"><h3 style="margin:0 0 14px;font-size:13px">Submit a request</h3><div class="field"><label for="tenantIssue">What needs attention?</label><input id="tenantIssue" required placeholder="e.g. Kitchen tap is leaking"></div><div class="field"><label for="tenantIssueDetails">Details</label><textarea id="tenantIssueDetails" placeholder="Share helpful details for the property manager"></textarea></div><div class="portal-action-row"><button class="primary-btn" type="submit">Send request</button></div></form></section>
               <section class="portal-panel" id="portalProfile"><div class="card-head" style="padding-left:0"><h2>Contact details</h2></div><form class="portal-form" id="tenantProfileForm"><div class="field"><label for="tenantProfileEmail">Email address</label><input id="tenantProfileEmail" type="email" required></div><div class="field"><label for="tenantProfilePhone">Phone number</label><input id="tenantProfilePhone" type="tel"></div><div class="portal-action-row"><button class="primary-btn" type="submit">Save contact details</button></div></form></section>
+            </div>
+          </div>
+        </section>
+        <section class="view" id="helpSupport">
+          <div class="card" style="padding:22px;max-width:900px">
+            <div class="eyebrow">Help &amp; support</div>
+            <h2 style="font-size:20px;margin:8px 0">How can we help?</h2>
+            <p style="color:var(--muted);font-size:12px;line-height:1.6">Find quick guidance for your workspace or contact the Clasten Homes team.</p>
+            <div class="grid-2" style="margin-top:20px">
+              <article class="card" style="padding:16px"><h3 style="font-size:13px">Getting started</h3><p style="font-size:11px;line-height:1.6;color:var(--muted)">Use your dashboard shortcuts to add the records your role manages. Keep contact details, dates, and payment statuses up to date.</p></article>
+              <article class="card" style="padding:16px"><h3 style="font-size:13px">Your data</h3><p style="font-size:11px;line-height:1.6;color:var(--muted)">Workspace changes sync to your private account workbook. Document and image uploads are stored in your account’s Drive folder.</p></article>
+              <article class="card" style="padding:16px"><h3 style="font-size:13px">Billing and access</h3><p style="font-size:11px;line-height:1.6;color:var(--muted)">Open Subscription to review your plan and workspace access. When access expires, the workspace remains available in read-only mode.</p></article>
+              <article class="card" style="padding:16px"><h3 style="font-size:13px">Need more help?</h3><p style="font-size:11px;line-height:1.6;color:var(--muted)">Send a question to the support team and include the workspace role and a brief description of the issue.</p><button class="secondary-btn" type="button" data-inquiry="contact">Contact support</button></article>
             </div>
           </div>
         </section>
@@ -960,6 +977,8 @@
     let payments = [];
     let maintenance = [];
     let documents = [];
+    let agentClients = [];
+    let agentInspections = [];
     const realEstateData = {listings:[],clients:[],leads:[],viewings:[],deals:[]};
     const realEstateConfigs = {
       listings:{title:"Listings",singular:"listing",headers:["Listing","Type","Address","Price","Listing type","Status","Description","Image URL"],fields:[
@@ -976,6 +995,14 @@
       ]},
       deals:{title:"Deals",singular:"deal",headers:["Listing","Client","Deal type","Amount","Stage","Close date","Commission"],fields:[
         ["Listing","text"],["Client","text"],["Deal type","select",["Sale","Rental"]],["Amount (NGN)","number"],["Stage","select",["Offer","Negotiation","Under contract","Closed","Cancelled"]],["Close date","date"],["Commission (NGN)","number"]
+      ]}
+    };
+    const propertyAgentConfigs = {
+      agentClients:{title:"Landlords & clients",singular:"landlord or client",headers:["Name","Email","Phone","Portfolio / Properties","Notes"],fields:[
+        ["Name","text"],["Email","email"],["Phone","tel"],["Portfolio / Properties","text"],["Notes","textarea"]
+      ]},
+      agentInspections:{title:"Inspections",singular:"inspection",headers:["Property","Inspection type","Date","Time","Assigned to","Status","Notes"],fields:[
+        ["Property","text"],["Inspection type","select",["Routine","Move-in","Move-out","Follow-up","Other"]],["Date","date"],["Time","time"],["Assigned to","text"],["Status","select",["Scheduled","Completed","Cancelled"]],["Notes","textarea"]
       ]}
     };
     let currentTenantEmail = null;
@@ -1030,6 +1057,17 @@
         };
         reader.onerror = () => reject(reader.error || new Error("The selected document could not be read."));
         reader.readAsDataURL(file);
+      });
+    }
+    async function uploadWorkspaceFile(file, action) {
+      const authSession = parseJSON(sessionStorage.getItem("keyflow_auth_session"),null);
+      if (!authSession?.token) throw new Error("Sign in again before uploading files.");
+      const fileData = await readFileAsBase64(file);
+      return callAppsScript(action,{
+        token:authSession.token,
+        fileName:file.name,
+        mimeType:file.type || "application/octet-stream",
+        fileData:fileData
       });
     }
     function formatPlanLimit(limit) {
@@ -1325,7 +1363,7 @@
       if (activeAccount?.accountType === "real_estate_agent") {
         return Object.assign({},realEstateData,{settings:accountSettings});
       }
-      return {
+      const workspace = {
         properties:properties,
         tenants:tenants,
         leases:leases,
@@ -1334,6 +1372,11 @@
         documents:documents,
         settings:accountSettings
       };
+      if (activeAccount?.accountType === "property_agent") {
+        workspace.clients = agentClients;
+        workspace.inspections = agentInspections;
+      }
+      return workspace;
     }
     function validWorkspaceSnapshot(workspace, accountType) {
       if (!workspace || typeof workspace !== "object" || Array.isArray(workspace) ||
@@ -1343,7 +1386,10 @@
       const keys = accountType === "real_estate_agent"
         ? ["listings","clients","leads","viewings","deals"]
         : ["properties","tenants","leases","payments","maintenance","documents"];
-      return keys.every(key => Array.isArray(workspace[key]));
+      return keys.every(key => Array.isArray(workspace[key])) &&
+        (accountType !== "property_agent" ||
+          (workspace.clients === undefined || Array.isArray(workspace.clients)) &&
+          (workspace.inspections === undefined || Array.isArray(workspace.inspections)));
     }
     function readWorkspaceCache(account) {
       const key = workspaceCacheKey(account.id);
@@ -1411,6 +1457,8 @@
       payments = Array.isArray(workspace.payments) ? workspace.payments : [];
       maintenance = Array.isArray(workspace.maintenance) ? workspace.maintenance : [];
       documents = Array.isArray(workspace.documents) ? workspace.documents : [];
+      agentClients = Array.isArray(workspace.clients) ? workspace.clients : [];
+      agentInspections = Array.isArray(workspace.inspections) ? workspace.inspections : [];
       if (workspace.settings && typeof workspace.settings === "object") {
         Object.assign(accountSettings,workspace.settings);
       }
@@ -2103,11 +2151,48 @@
     }
     function renderLeases(filter="", status="All statuses") {
       const filtered = leases.map((r,i) => ({r,i})).filter(x => x.r.join(" ").toLowerCase().includes(filter.toLowerCase()) && (status === "All statuses" || x.r[5] === status));
-      tableRows("leaseRows", filtered, x => { const r=x.r,i=x.i; return `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(r[2])}</td><td>${escapeHtml(r[3])}</td><td><strong>${formatNaira(r[4])}</strong></td><td>${badge(r[5])}</td><td>${actionButtons("leases",i)}</td></tr>`; });
+      tableRows("leaseRows", filtered, x => { const r=x.r,i=x.i; const reminder = activeAccount?.accountType === "landlord" && !workspaceReadOnly && isLeaseRenewalDue(r) ? `<button class="link-btn" onclick="sendTenantReminder('renewal',${i},this)">Send renewal reminder</button>` : ""; return `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(r[2])}</td><td>${escapeHtml(r[3])}</td><td><strong>${formatNaira(r[4])}</strong></td><td>${badge(r[5])}</td><td>${reminder}${actionButtons("leases",i)}</td></tr>`; });
     }
     function renderPayments(filter="", status="All statuses") {
       const filtered = payments.map((r,i) => ({r,i})).filter(x => x.r.join(" ").toLowerCase().includes(filter.toLowerCase()) && (status === "All statuses" || x.r[5] === status));
-      tableRows("paymentRows", filtered, x => { const r=x.r,i=x.i; return `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(r[2])}</td><td><strong>${formatNaira(r[3])}</strong></td><td>${escapeHtml(r[4])}</td><td>${badge(r[5])}</td><td><div class="actions">${r[5] === "Paid" ? `<button class="table-action" title="View receipt" onclick="showReceipt(${i})">▣</button>` : ""}${actionButtons("payments",i)}</div></td></tr>`; });
+      tableRows("paymentRows", filtered, x => { const r=x.r,i=x.i; const reminder = activeAccount?.accountType === "landlord" && String(r[5]).toLowerCase() !== "paid" && !workspaceReadOnly ? `<button class="link-btn" onclick="sendTenantReminder('rent',${i},this)">${isPaymentOverdue(r) ? "Send overdue notice" : "Send rent reminder"}</button>` : ""; return `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(r[2])}</td><td><strong>${formatNaira(r[3])}</strong></td><td>${escapeHtml(r[4])}</td><td>${badge(r[5])}</td><td><div class="actions">${reminder}${r[5] === "Paid" ? `<button class="table-action" title="View receipt" onclick="showReceipt(${i})">▣</button>` : ""}${actionButtons("payments",i)}</div></td></tr>`; });
+    }
+    function isPaymentOverdue(payment) {
+      if (String(payment[5] || "").toLowerCase() === "overdue") return true;
+      const dueDate = new Date(String(payment[2] || ""));
+      return Number.isFinite(dueDate.getTime()) && dueDate.getTime() < new Date(new Date().toDateString()).getTime();
+    }
+    function isLeaseRenewalDue(lease) {
+      if (String(lease[5] || "").toLowerCase() === "ended") return false;
+      const endDate = new Date(String(lease[3] || ""));
+      const daysUntilEnd = Math.ceil((endDate.getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
+      return Number.isFinite(endDate.getTime()) && daysUntilEnd >= 0 && daysUntilEnd <= 90;
+    }
+    async function sendTenantReminder(reminderType, recordIndex, button) {
+      if (workspaceReadOnly) return;
+      const authSession = parseJSON(sessionStorage.getItem("keyflow_auth_session"),null);
+      if (!authSession?.token) {
+        showToast("Sign in again before sending a reminder.");
+        return;
+      }
+      const label = button.textContent;
+      button.disabled = true;
+      button.textContent = "Sending...";
+      try {
+        await callAppsScript("sendTenantReminder",{
+          token:authSession.token,
+          reminderType:reminderType,
+          recordIndex:recordIndex
+        });
+        showToast(reminderType === "renewal" ? "Lease renewal reminder sent." : "Rent reminder sent.");
+      } catch (error) {
+        showToast(error.message || "Could not send the reminder.");
+      } finally {
+        if (button.isConnected) {
+          button.disabled = false;
+          button.textContent = label;
+        }
+      }
     }
     function renderMaintenance(filter="", priority="All priorities") {
       const filtered = maintenance.map((r,i) => ({r,i})).filter(x => x.r.join(" ").toLowerCase().includes(filter.toLowerCase()) && (priority === "All priorities" || x.r[2] === priority));
@@ -2176,6 +2261,8 @@
       metric("agentMetricTenants",tenants.length);
       metric("agentMetricLeases",leases.filter(lease => lease[5] !== "Ended").length);
       metric("agentMetricMaintenance",maintenance.filter(request => request[4] !== "Resolved").length);
+      renderAgentRecords("agentClients",agentClients);
+      renderAgentRecords("agentInspections",agentInspections);
       renderOverviewActivity("agentRecentActivity",[
         ...properties.slice(-2).reverse().map(property => ({icon:"⌂",title:property.name,detail:property.address,time:"Property"})),
         ...tenants.slice(-2).reverse().map(tenant => ({icon:"+",title:tenant[0],detail:tenant[2] || "Tenant profile",time:"Tenant"})),
@@ -2187,6 +2274,17 @@
         detail:`${property.occupied || 0} of ${property.units || 0} units occupied`,
         time:`${Math.max(0,Number(property.units || 0) - Number(property.occupied || 0))} vacant`
       })),"No properties yet","Add a property to see its occupancy here.");
+    }
+    function renderAgentRecords(type, records) {
+      const config = propertyAgentConfigs[type];
+      const body = document.getElementById(`agentRows_${type}`);
+      if (!body) return;
+      const query = String(document.getElementById(`agentSearch_${type}`)?.value || "").toLowerCase();
+      const rows = records.map((record,index) => ({record,index}))
+        .filter(item => item.record.join(" ").toLowerCase().includes(query));
+      body.innerHTML = rows.length ? rows.map(item =>
+        `<tr>${item.record.map(value => `<td>${escapeHtml(value)}</td>`).join("")}<td>${actionButtons(type,item.index)}</td></tr>`
+      ).join("") : `<tr><td colspan="${config.headers.length + 1}"><div class="empty-state"><strong>No ${escapeHtml(config.title.toLowerCase())} yet</strong>Add one to get started.</div></td></tr>`;
     }
     function renderOverviewActivity(targetId, entries, emptyTitle, emptyText) {
       const target = document.getElementById(targetId);
@@ -2261,6 +2359,28 @@
           view.classList.remove("active");
           view.classList.add("role-view-hidden");
         });
+        const primaryNav = document.querySelector(".sidebar > nav.nav");
+        [
+          ["agentClients","Landlords & clients"],
+          ["agentInspections","Inspections"]
+        ].forEach(item => {
+          const button = document.createElement("button");
+          button.className = "nav-item";
+          button.dataset.view = item[0];
+          button.textContent = item[1];
+          button.addEventListener("click",() => navigate(item[0]));
+          primaryNav.appendChild(button);
+        });
+        Object.keys(propertyAgentConfigs).forEach(key => {
+          const config = propertyAgentConfigs[key];
+          const section = document.createElement("section");
+          section.className = "view";
+          section.id = key;
+          section.innerHTML = `<div class="card"><div class="table-toolbar"><input class="search" id="agentSearch_${key}" placeholder="Search ${escapeHtml(config.title.toLowerCase())}"><button class="primary-btn" type="button" data-agent-add="${key}">+ Add ${escapeHtml(config.singular)}</button></div><div class="table-wrap"><table><thead><tr>${config.headers.map(header => `<th>${escapeHtml(header)}</th>`).join("")}<th>Actions</th></tr></thead><tbody id="agentRows_${key}"></tbody></table></div></div>`;
+          document.querySelector(".content").insertBefore(section,document.getElementById("settings"));
+          section.querySelector(`#agentSearch_${key}`).addEventListener("input",() => renderAgentRecords(key,key === "agentClients" ? agentClients : agentInspections));
+          section.querySelector(`[data-agent-add="${key}"]`).addEventListener("click",() => openModal(key));
+        });
         const dashboard = createRoleOverviewDashboard({
           id:"agentDashboard",
           eyebrow:"Property agent workspace",
@@ -2278,14 +2398,15 @@
           ],
           insights:[
             {label:"Portfolio",value:"Add a property",note:"Create or update a property record",action:true,agentAction:"properties"},
-            {label:"Residents",value:"Add a tenant",note:"Keep resident and rent details current",action:true,agentAction:"tenants"},
-            {label:"Operations",value:"Review maintenance",note:"See and update open requests",action:true,agentAction:"maintenance"}
+            {label:"Clients",value:"Add a landlord or client",note:"Track managed portfolios and contacts",action:true,agentAction:"agentClients"},
+            {label:"Operations",value:"Schedule an inspection",note:"Plan property visits and follow-ups",action:true,agentAction:"agentInspections"}
           ]
         });
         document.querySelector(".content").insertBefore(dashboard,document.querySelector(".content").firstChild);
         dashboard.querySelectorAll("[data-agent-action]").forEach(button => {
           button.addEventListener("click",() => {
-            if (button.dataset.agentAction === "properties" || button.dataset.agentAction === "tenants") {
+            if (button.dataset.agentAction === "properties" || button.dataset.agentAction === "tenants" ||
+                button.dataset.agentAction === "agentClients" || button.dataset.agentAction === "agentInspections") {
               openModal(button.dataset.agentAction);
             } else {
               navigate(button.dataset.agentAction);
@@ -2444,8 +2565,8 @@
     updateDashboard();
 
     const titles = {
-      dashboard:["Dashboard","Your portfolio at a glance"], properties:["Properties","Manage your property portfolio"], tenants:["Tenants","View and manage tenant profiles"], leases:["Leases","Track agreements and renewals"], payments:["Payments","Monitor rent collection"], maintenance:["Maintenance","Review and assign work requests"], documents:["Documents","Store leases and property files"], reports:["Reports","Portfolio financial performance"], settings:["Settings","Manage your account preferences"], tenantPortal:["Tenant portal","A personal space for your residents"],
-      agentDashboard:["Dashboard","Your property operations at a glance"], estateDashboard:["Dashboard","Your listings and pipeline at a glance"], listings:["Listings","Manage properties on the market"], clients:["Clients","Manage buyers, renters, sellers, and landlords"], leads:["Leads","Track and qualify new opportunities"], viewings:["Viewings","Schedule property viewings"], deals:["Deals","Track sales, rentals, and commissions"], subscription:["Subscription","Choose or manage your workspace plan"]
+      dashboard:["Dashboard","Your portfolio at a glance"], properties:["Properties","Manage your property portfolio"], tenants:["Tenants","View and manage tenant profiles"], leases:["Leases","Track agreements and renewals"], payments:["Payments","Monitor rent collection"], maintenance:["Maintenance","Review and assign work requests"], documents:["Documents","Store leases and property files"], reports:["Reports","Portfolio financial performance"], settings:["Settings","Manage your account preferences"], helpSupport:["Help & support","Guidance and assistance for your workspace"], tenantPortal:["Tenant portal","A personal space for your residents"],
+      agentDashboard:["Dashboard","Your property operations at a glance"], agentClients:["Landlords & clients","Manage client contacts and property portfolios"], agentInspections:["Inspections","Schedule and track property visits"], estateDashboard:["Dashboard","Your listings and pipeline at a glance"], listings:["Listings","Manage properties on the market"], clients:["Clients","Manage buyers, renters, sellers, and landlords"], leads:["Leads","Track and qualify new opportunities"], viewings:["Viewings","Schedule property viewings"], deals:["Deals","Track sales, rentals, and commissions"], subscription:["Subscription","Choose or manage your workspace plan"]
     };
     function navigate(view) {
       document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
@@ -2633,9 +2754,9 @@
     const propertyOptions = () => properties.map(p => `<option>${escapeHtml(p.name)}</option>`).join("");
     const tenantOptions = () => tenants.map(t => `<option>${escapeHtml(t[0])}</option>`).join("");
     const modalForms = {
-      properties: () => `<div class="field"><label>Property name</label><input id="f0" required placeholder="e.g. Maple Apartments"></div><div class="field"><label>Address</label><input id="f1" required placeholder="Street address"></div><div class="field"><label>Total units</label><input id="f2" type="number" min="0" required></div><div class="field"><label>Occupied units</label><input id="f3" type="number" min="0" required></div><div class="field"><label>Monthly rent</label><input id="f4" type="number" min="0" required></div><div class="field full"><label>Property image URL</label><input id="f5" type="url" placeholder="Paste an image URL"><div class="image-preview" id="propertyImagePreview"><img alt="Property image preview"><span>Image preview unavailable</span></div></div>`,
+      properties: () => `<div class="field"><label>Property name</label><input id="f0" required placeholder="e.g. Maple Apartments"></div><div class="field"><label>Address</label><input id="f1" required placeholder="Street address"></div><div class="field"><label>Total units</label><input id="f2" type="number" min="0" required></div><div class="field"><label>Occupied units</label><input id="f3" type="number" min="0" required></div><div class="field"><label>Monthly rent</label><input id="f4" type="number" min="0" required></div><div class="field full"><label>Property image URL (optional)</label><input id="f5" type="url" placeholder="Paste an image URL"><label for="f6" style="display:block;margin:10px 0 5px">Or choose an image from your device</label><input id="f6" type="file" accept="image/jpeg,image/png,image/gif,image/webp"><small style="color:var(--muted);font-size:10px">JPEG, PNG, GIF, or WebP; up to 5 MB.</small><div class="image-preview" id="propertyImagePreview"><img alt="Property image preview"><span>Image preview unavailable</span></div></div>`,
       tenants: () => `<div class="field"><label>Full name</label><input id="f0" required placeholder="Tenant name"></div><div class="field"><label>Email</label><input id="f1" type="email" required placeholder="tenant@email.com"></div><div class="field"><label>Property</label><select id="f2" required>${propertyOptions()}</select></div><div class="field"><label>Unit</label><input id="f3" placeholder="e.g. 204"></div><div class="field"><label>Lease status</label><select id="f4"><option>Active</option><option>Expiring</option></select></div><div class="field"><label>Monthly rent</label><input id="f5" type="number" min="0" required></div><div class="field"><label>Next payment date</label><input id="f6" type="date"></div><div class="field"><label>Phone</label><input id="f7" type="tel" placeholder="+234..."></div>`,
-      leases: () => `<div class="field"><label>Tenant</label><select id="f0">${tenantOptions()}</select></div><div class="field"><label>Property</label><select id="f1">${propertyOptions()}</select></div><div class="field"><label>Start date</label><input id="f2" type="date"></div><div class="field"><label>End date</label><input id="f3" type="date"></div><div class="field"><label>Monthly rent</label><input id="f4" type="number" min="0"></div><div class="field"><label>Status</label><select id="f5"><option>Active</option><option>Expiring</option><option>Ended</option></select></div>`,
+      leases: () => `<div class="field"><label>Tenant</label><select id="f0">${tenantOptions()}</select></div><div class="field"><label>Property</label><select id="f1">${propertyOptions()}</select></div><div class="field"><label>Start date</label><input id="f2" type="date"></div><div class="field"><label>End date</label><input id="f3" type="date"></div><div class="field"><label>Monthly rent</label><input id="f4" type="number" min="0"></div><div class="field"><label>Status</label><select id="f5"><option>Active</option><option>Expiring</option><option>Ended</option></select></div><div class="field full"><label for="leaseFile">Upload signed lease document (optional)</label><input id="leaseFile" type="file" accept=".pdf,.doc,.docx,.odt,.rtf,image/*"><small style="color:var(--muted);font-size:10px">Up to 5 MB. Uploaded files are saved in Documents and linked to this tenant and property.</small></div>`,
       payments: () => `<div class="field"><label>Tenant</label><select id="f0">${tenantOptions()}</select></div><div class="field"><label>Property</label><select id="f1">${propertyOptions()}</select></div><div class="field"><label>Due date</label><input id="f2" type="date"></div><div class="field"><label>Amount</label><input id="f3" type="number" min="0"></div><div class="field"><label>Payment method</label><select id="f4"><option>Bank transfer</option><option>Credit card</option><option>Cash</option></select></div><div class="field"><label>Status</label><select id="f5"><option>Pending</option><option>Paid</option><option>Overdue</option></select></div>`,
       maintenance: () => `<div class="field"><label>Request title</label><input id="f0" placeholder="Describe the issue"></div><div class="field"><label>Property</label><select id="f1">${propertyOptions()}</select></div><div class="field"><label>Priority</label><select id="f2"><option>Normal</option><option>Urgent</option></select></div><div class="field"><label>Tenant</label><select id="f3">${tenantOptions()}</select></div><div class="field"><label>Status</label><select id="f4"><option>Pending</option><option>In-progress</option><option>Resolved</option></select></div><div class="field"><label>Submitted</label><input id="f5" placeholder="Just now"></div><div class="field full"><label>Details</label><textarea id="f6" placeholder="Add useful details"></textarea></div>`,
       documents: () => `<div class="field full"><label for="f6">Import a file <span style="font-weight:500;color:var(--muted)">(up to 5 MB)</span></label><input id="f6" type="file"><small style="color:var(--muted);font-size:10px">Imported files are stored privately and shared with your account email.</small></div><div class="field"><label for="f0">Document name</label><input id="f0" required placeholder="Lease Agreement.pdf"></div><div class="field"><label for="f1">Related to</label><input id="f1" placeholder="Tenant or property"></div><div class="field"><label for="f2">Uploaded by</label><input id="f2"></div><div class="field"><label for="f3">Date</label><input id="f3" type="date"></div><div class="field full"><label for="f4">File URL (optional)</label><input id="f4" type="url" placeholder="https://example.com/document.pdf"></div><div class="field full"><label for="f5">Size</label><input id="f5" placeholder="e.g. 1.2 MB"></div>`
@@ -2651,11 +2772,24 @@
         return `<div class="field ${type === "textarea" ? "full" : ""}"><label for="f${index}">${escapeHtml(label)}</label>${input}</div>`;
       }).join("");
     });
+    Object.keys(propertyAgentConfigs).forEach(key => {
+      modalForms[key] = () => propertyAgentConfigs[key].fields.map((field,index) => {
+        const [label,type,options] = field;
+        const input = type === "select"
+          ? `<select id="f${index}" required>${options.map(option => `<option>${escapeHtml(option)}</option>`).join("")}</select>`
+          : type === "textarea"
+            ? `<textarea id="f${index}"></textarea>`
+            : `<input id="f${index}" type="${type}" ${type === "number" ? 'min="0"' : ""}>`;
+        return `<div class="field ${type === "textarea" ? "full" : ""}"><label for="f${index}">${escapeHtml(label)}</label>${input}</div>`;
+      }).join("");
+    });
     function wirePropertyImagePreview() {
       const input = document.getElementById("f5");
       const preview = document.getElementById("propertyImagePreview");
       if (!input || !preview) return;
       const image = preview.querySelector("img");
+      const fileInput = document.getElementById("f6");
+      let previewUrl = "";
       const update = () => {
         preview.classList.remove("failed");
         preview.classList.toggle("visible", Boolean(input.value.trim()));
@@ -2664,6 +2798,14 @@
       };
       input.addEventListener("input", update);
       image.addEventListener("error", () => preview.classList.add("failed"));
+      if (fileInput) fileInput.addEventListener("change",event => {
+        const file = event.target.files[0];
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = file ? URL.createObjectURL(file) : "";
+        preview.classList.remove("failed");
+        preview.classList.toggle("visible",Boolean(previewUrl || input.value.trim()));
+        image.src = previewUrl || input.value.trim();
+      });
       update();
     }
     function wireDocumentFileInput() {
@@ -2686,6 +2828,7 @@
       if (!modalForms[modalType]) { navigate(activeAccount?.accountType === "real_estate_agent" ? "listings" : "properties"); modalType = activeAccount?.accountType === "real_estate_agent" ? "listings" : "properties"; }
       const nouns = {properties:"property",tenants:"tenant",leases:"lease",payments:"payment",maintenance:"maintenance request",documents:"document"};
       Object.keys(realEstateConfigs).forEach(key => { nouns[key] = realEstateConfigs[key].singular; });
+      Object.keys(propertyAgentConfigs).forEach(key => { nouns[key] = propertyAgentConfigs[key].singular; });
       document.getElementById("modalTitle").textContent = `Add ${nouns[modalType]}`;
       modalBody.innerHTML = modalForms[modalType]();
       wirePropertyImagePreview();
@@ -2712,10 +2855,14 @@
       editIndex = index;
       const nouns = {properties:"property",tenants:"tenant",leases:"lease",payments:"payment",maintenance:"maintenance request",documents:"document"};
       Object.keys(realEstateConfigs).forEach(key => { nouns[key] = realEstateConfigs[key].singular; });
+      Object.keys(propertyAgentConfigs).forEach(key => { nouns[key] = propertyAgentConfigs[key].singular; });
       document.getElementById("modalTitle").textContent = `Edit ${nouns[type]}`;
       modalBody.innerHTML = modalForms[type]();
       let record;
-      if (realEstateConfigs[type]) {
+      if (propertyAgentConfigs[type]) {
+        record = (type === "agentClients" ? agentClients : agentInspections)[index];
+        record.forEach((value,i) => { if (document.getElementById("f"+i)) document.getElementById("f"+i).value = value || ""; });
+      } else if (realEstateConfigs[type]) {
         record = realEstateData[type][index];
         record.forEach((value,i) => { if (document.getElementById("f"+i)) document.getElementById("f"+i).value = value || ""; });
       } else if (type === "properties") {
@@ -2735,7 +2882,17 @@
     document.getElementById("saveModal").addEventListener("click", async () => {
       if (workspaceReadOnly) return;
       let record;
-      if (realEstateConfigs[modalType]) {
+      if (propertyAgentConfigs[modalType]) {
+        record = collectFields(propertyAgentConfigs[modalType].fields.length);
+        const required = modalType === "agentClients" ? [0,1] : [0,1,2];
+        if (required.some(index => !record[index])) { showToast("Complete the required fields first"); return; }
+        if (modalType === "agentClients" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(record[1])) {
+          showToast("Enter a valid email address");
+          return;
+        }
+        const list = modalType === "agentClients" ? agentClients : agentInspections;
+        editIndex === null ? list.push(record) : list.splice(editIndex,1,record);
+      } else if (realEstateConfigs[modalType]) {
         record = collectFields(realEstateConfigs[modalType].fields.length);
         const required = {
           listings:[0,1,2,3],
@@ -2799,6 +2956,31 @@
         const existingUnits = properties.reduce((total,property) => total + Number(property.units || 0),0);
         if (!canSaveWithinPlanLimit("properties",proposedProperties.length,"properties",properties.length) ||
             !canSaveWithinPlanLimit("units",totalUnits,"units",existingUnits)) return;
+        const imageFile = document.getElementById("f6").files[0];
+        if (imageFile) {
+          if (!imageFile.size || imageFile.size > MAX_DOCUMENT_UPLOAD_BYTES ||
+              !["image/jpeg","image/png","image/gif","image/webp"].includes(imageFile.type)) {
+            showToast("Choose a JPEG, PNG, GIF, or WebP image no larger than 5 MB.");
+            return;
+          }
+          const saveButton = document.getElementById("saveModal");
+          const originalLabel = saveButton.textContent;
+          saveButton.disabled = true;
+          saveButton.textContent = "Uploading image...";
+          try {
+            const result = await uploadWorkspaceFile(imageFile,"uploadPropertyImage");
+            if (!result.fileUrl) throw new Error("The property image upload did not return a file link.");
+            record.image = result.fileUrl;
+          } catch (error) {
+            showToast(error.message || "Could not upload the property image.");
+            return;
+          } finally {
+            if (saveButton.isConnected) {
+              saveButton.disabled = false;
+              saveButton.textContent = originalLabel;
+            }
+          }
+        }
         editIndex === null ? properties.push(record) : properties.splice(editIndex,1,record);
       } else {
         const counts = {tenants:8,leases:6,payments:6,maintenance:7,documents:6};
@@ -2836,18 +3018,47 @@
             saveButton.disabled = true;
             saveButton.textContent = "Importing...";
             try {
-              const fileData = await readFileAsBase64(file);
-              const result = await callAppsScript("uploadDocument",{
-                token:authSession.token,
-                fileName:file.name,
-                mimeType:file.type || "application/octet-stream",
-                fileData:fileData
-              });
+              const result = await uploadWorkspaceFile(file,"uploadDocument");
               if (!result.fileUrl) throw new Error("The document upload did not return a file link.");
               record[4] = result.fileUrl;
               record[5] = formatDocumentSize(Number(result.size) || file.size);
             } catch (error) {
               showToast(error.message || "Could not import the document.");
+              return;
+            } finally {
+              if (saveButton.isConnected) {
+                saveButton.disabled = false;
+                saveButton.textContent = originalLabel;
+              }
+            }
+          }
+        }
+        if (modalType === "leases") {
+          const leaseFile = document.getElementById("leaseFile").files[0];
+          if (leaseFile) {
+            if (!leaseFile.size || leaseFile.size > MAX_DOCUMENT_UPLOAD_BYTES) {
+              showToast("Choose a non-empty lease document no larger than 5 MB.");
+              return;
+            }
+            const saveButton = document.getElementById("saveModal");
+            const originalLabel = saveButton.textContent;
+            saveButton.disabled = true;
+            saveButton.textContent = "Uploading lease...";
+            try {
+              const result = await uploadWorkspaceFile(leaseFile,"uploadDocument");
+              if (!result.fileUrl) throw new Error("The lease upload did not return a file link.");
+              const date = new Date();
+              date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+              documents.push([
+                result.fileName || leaseFile.name,
+                `${record[0]} · ${record[1]}`,
+                accountSettings.owner || activeAccount?.owner || "",
+                date.toISOString().slice(0,10),
+                result.fileUrl,
+                formatDocumentSize(Number(result.size) || leaseFile.size)
+              ]);
+            } catch (error) {
+              showToast(error.message || "Could not upload the lease document.");
               return;
             } finally {
               if (saveButton.isConnected) {
@@ -2995,8 +3206,11 @@
       const configuredPassword = sessionStorage.getItem(appKey("delete_password")) || "admin";
       if (document.getElementById("deletePassword").value !== configuredPassword) { showToast("Incorrect administrator password"); return; }
       if (!deleteTarget) return;
-      const list = ({properties,tenants,leases,payments,maintenance,documents})[deleteTarget.type];
-      const targetList = realEstateData[deleteTarget.type] || list;
+      const list = Object.assign(
+        {properties,tenants,leases,payments,maintenance,documents,agentClients,agentInspections},
+        realEstateData
+      )[deleteTarget.type];
+      const targetList = list;
       if (!targetList) return;
       targetList.splice(deleteTarget.index,1);
       saveData();
