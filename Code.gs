@@ -1789,6 +1789,68 @@ function applyTenantDocumentShares_(userId, previousWorkspace, nextWorkspace) {
   return { rollback: rollback };
 }
 
+function maintenanceStatusNotifications_(previousRecords, nextRecords, tenantRecords) {
+  const previousByIdentity = new Map();
+  function identity(record) {
+    return JSON.stringify(record.slice(0, 2).concat(record.slice(3, 4)).map(function(value) {
+      return String(value || "").trim();
+    }));
+  }
+  previousRecords.forEach(function(record) {
+    const key = identity(record);
+    if (!previousByIdentity.has(key)) previousByIdentity.set(key, []);
+    previousByIdentity.get(key).push(record);
+  });
+
+  const result = { updates: [], warnings: [] };
+  nextRecords.forEach(function(record) {
+    const status = String(record[4] || "").trim().toLowerCase().replace(/[\s_-]+/g, " ");
+    const statusLabel = status === "in progress" ? "In progress" : status === "resolved" ? "Resolved" : "";
+    if (!statusLabel) return;
+
+    const matchesByIdentity = previousByIdentity.get(identity(record)) || [];
+    const previousRecord = matchesByIdentity.shift();
+    if (!previousRecord ||
+        String(previousRecord[4] || "").trim().toLowerCase().replace(/[\s_-]+/g, " ") === status) return;
+
+    const tenantName = String(record[3] || "").trim();
+    const matchingTenants = tenantRecords.filter(function(tenant) {
+      return String(tenant[0] || "").trim().toLowerCase() === tenantName.toLowerCase();
+    });
+    if (matchingTenants.length !== 1) {
+      result.warnings.push(matchingTenants.length
+        ? "The tenant profile for " + tenantName + " is ambiguous; its maintenance email was not sent."
+        : "The tenant profile for " + tenantName + " was not found; its maintenance email was not sent.");
+      return;
+    }
+
+    const email = String(matchingTenants[0][1] || "").trim().toLowerCase();
+    if (!isValidEmail_(email)) {
+      result.warnings.push("The tenant profile for " + tenantName + " has no valid email address.");
+      return;
+    }
+    result.updates.push({ record: record, email: email, status: statusLabel });
+  });
+  return result;
+}
+
+function sendMaintenanceStatusEmails_(notifications) {
+  notifications.updates.forEach(function(update) {
+    const record = update.record;
+    const title = String(record[0] || "Maintenance request").replace(/[\r\n]+/g, " ").slice(0, 100);
+    const subject = "Your maintenance request is " + update.status.toLowerCase() + ": " + title;
+    const body = "Hello " + String(record[3] || "there") + ",\n\n" +
+      "The status of your Clasten Homes maintenance request has been updated.\n\n" +
+      "Request: " + record[0] +
+      "\nProperty: " + record[1] +
+      "\nStatus: " + update.status +
+      "\nSubmitted: " + formatWorkspaceDate_(record[5]) +
+      "\n\nDetails:\n" + record[6] +
+      "\n\nClasten Homes";
+    sendEmailSafely_(update.email, subject, body, notifications.warnings);
+  });
+}
+
 function saveWorkspace_(data) {
   const session = verifySession_(data);
   requireWorkspaceWriteAccess_(session);
@@ -1874,11 +1936,17 @@ function saveWorkspace_(data) {
   });
 
   const lock = LockService.getScriptLock();
+  let maintenanceStatusUpdates = { updates: [], warnings: [] };
   lock.waitLock(10000);
   try {
     const spreadsheet = workspaceSpreadsheet_(session.user.id);
     const existingWorkspace = readWorkspace_(spreadsheet);
     enforceWorkspacePlanLimits_(session.user, workspace, existingWorkspace);
+    if (session.user.accountType === "landlord") {
+      maintenanceStatusUpdates = maintenanceStatusNotifications_(
+        existingWorkspace.maintenance, maintenance, tenants
+      );
+    }
     const accessChanges = session.user.accountType === "landlord"
       ? applyTenantDocumentShares_(session.user.id, existingWorkspace, workspace)
       : { rollback: function() { return []; } };
@@ -1921,7 +1989,12 @@ function saveWorkspace_(data) {
   } finally {
     lock.releaseLock();
   }
-  return { ok: true, savedAt: new Date().toISOString() };
+  sendMaintenanceStatusEmails_(maintenanceStatusUpdates);
+  return {
+    ok: true,
+    savedAt: new Date().toISOString(),
+    notificationWarnings: maintenanceStatusUpdates.warnings
+  };
 }
 
 function paystackApiRequest_(path, method, payload) {

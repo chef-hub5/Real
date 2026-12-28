@@ -566,7 +566,7 @@
     .field input, .field select, .field textarea { width: 100%; height: 40px; border: 1px solid var(--line); border-radius: 7px; padding: 0 10px; outline: none; background: #fff; }
     .field textarea { height: 76px; resize: vertical; padding-top: 9px; }
     .modal-footer { height: 66px; flex: 0 0 auto; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: flex-end; gap: 9px; padding: 0 20px; }
-    .toast { position: fixed; right: 24px; bottom: 24px; background: var(--navy); color: #fff; border-radius: 8px; padding: 13px 16px; font-size: 12px; z-index: 70; transform: translateY(80px); opacity: 0; transition: .25s; }
+    .toast { position: fixed; right: 24px; bottom: 24px; max-width: calc(100vw - 32px); overflow-wrap: anywhere; background: var(--navy); color: #fff; border-radius: 8px; padding: 13px 16px; font-size: 12px; z-index: 70; transform: translateY(80px); opacity: 0; transition: .25s; }
     .toast.show { transform: translateY(0); opacity: 1; }
     .actions { display:flex; align-items:center; gap:5px; }
     .table-action { width:30px; height:30px; border:1px solid var(--line); border-radius:6px; background:#fff; color:#667392; display:grid; place-items:center; }
@@ -620,13 +620,53 @@
       .portal-login-layout { grid-template-columns:1fr; }
       .portal-welcome { min-height:230px; }
       .portal-login-form { padding:24px; }
+      .main,.content,.content > *, .grid-2 > *, .stats > *, .property-grid > *, .insights-grid > * {
+        min-width:0;
+        max-width:100%;
+      }
+      .app,.main,.content { width:100%; }
+      .content .card,.content .onboarding,.content .stat-card,.content .property-card,.content .insight-card {
+        width:100%;
+        min-width:0;
+        max-width:100%;
+      }
+      .stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .card-head,.table-toolbar { flex-wrap:wrap; gap:10px; }
+      .card-head { padding:12px 14px; }
+      .table-toolbar { padding:12px 14px; }
+      .table-toolbar .search { width:100%; min-width:0; max-width:none; }
+      .table-toolbar .filter { min-width:0; max-width:100%; flex:1 1 130px; }
+      .table-wrap,.portal-table { width:100%; min-width:0; max-width:100%; }
+      .property-address,.person,.activity-copy,.notification-item,.tenant-notification,
+      .portal-doc,.setup-step-copy,.insight-card,.stat-card,.contact-card {
+        min-width:0;
+        overflow-wrap:anywhere;
+      }
+      .card h2,.card h3,.card p,.stat-label,.stat-value,.stat-meta,.property-name,
+      .insight-label,.insight-value,.public-feature,.plan-card,.faq-item {
+        overflow-wrap:anywhere;
+      }
+      .tenant-notification > div,.portal-doc > div { min-width:0; overflow-wrap:anywhere; }
+      .portal-user-head { flex-wrap:wrap; }
+      .portal-action-row { flex-wrap:wrap; justify-content:flex-start; }
+      .portal-action-row > * { max-width:100%; white-space:normal; }
     }
     @media (max-width: 520px) {
       .stats { grid-template-columns: 1fr; }
-      .modal-body { grid-template-columns: 1fr; }
+      .modal-backdrop { padding:8px; }
+      .modal { width:100%; max-height:calc(100vh - 16px); max-height:calc(100dvh - 16px); }
+      .modal-head { height:auto; min-height:62px; gap:12px; padding:12px 14px; }
+      .modal-head h2 { min-width:0; overflow-wrap:anywhere; }
+      .modal-body { grid-template-columns:1fr; padding:14px; gap:12px; }
       .field.full { grid-column: auto; }
+      .modal-footer { height:auto; min-height:60px; flex-wrap:wrap; padding:10px 14px; }
+      .modal-footer .primary-btn,.modal-footer .secondary-btn { flex:1 1 110px; min-width:0; justify-content:center; white-space:normal; }
       .topbar h1 { font-size: 18px; }
       .topbar p { display: none; }
+      .topbar { gap:8px; padding:0 10px; }
+      .topbar > div:first-child,.title-wrap { min-width:0; }
+      .top-actions { gap:6px; }
+      #subscribeBtn { padding:0 8px; font-size:11px; }
       .primary-btn span { display: none; }
       .insights-grid { grid-template-columns:1fr; }
       .onboarding { padding:17px; }
@@ -637,13 +677,21 @@
       .portal-welcome { padding:21px; }
       .portal-welcome h2 { font-size:23px; }
       .portal-user-head { align-items:flex-start; }
+      .receipt { margin:12px; }
+      .receipt-head,.receipt-body { padding:16px; }
+      .receipt-head { flex-wrap:wrap; gap:8px; }
+      .receipt-grid { grid-template-columns:1fr; gap:12px; }
+      .receipt-total { gap:10px; padding:12px; }
+      .receipt-total strong { font-size:18px; }
+      .contact-card { padding:18px; }
+      .public-main { padding-right:14px; padding-left:14px; }
     }
   </style>
 </head>
 <body>
   <div class="session-verification" id="sessionVerification" aria-hidden="true">
     <div class="session-verification-card">
-      <p class="session-verification-title">Verifying your Clasten Homes session</p>
+      <p class="session-verification-title" id="sessionVerificationTitle">Verifying your Clasten workspace</p>
       <p class="session-verification-caption">Please wait while we securely open your portal.</p>
       <div class="session-progress-track" role="progressbar" aria-label="Session verification progress" aria-valuemin="1" aria-valuemax="100" aria-valuenow="1" id="sessionProgressBar">
         <div class="session-progress-fill" id="sessionProgressFill"></div>
@@ -1123,6 +1171,12 @@
       const date = parseWorkspaceDate(value);
       if (!date) return "";
       return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+    }
+    function formatModalFieldValue(value) {
+      const text = String(value ?? "");
+      return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(text)
+        ? formatDateDisplay(text)
+        : value || "";
     }
     const initials = name => name.split(" ").map(n => n[0]).join("");
     const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g,char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
@@ -1649,7 +1703,13 @@
       const authSession = parseJSON(sessionStorage.getItem("keyflow_auth_session"),null);
       try {
         if (!authSession?.token) throw new Error("Sign in again to sync this workspace.");
-        await saveWorkspaceSnapshot(authSession.token,currentWorkspaceSnapshot());
+        const saveResult = await saveWorkspaceSnapshot(authSession.token,currentWorkspaceSnapshot());
+        const notificationWarnings = Array.isArray(saveResult.notificationWarnings)
+          ? saveResult.notificationWarnings
+          : [];
+        if (notificationWarnings.length) {
+          showToast("Workspace saved, but tenant email notification issue: " + notificationWarnings[0]);
+        }
         workspaceSyncRetryNeeded = false;
         workspaceSyncRetryDelay = 5000;
         workspaceSyncErrorNotified = false;
@@ -1920,7 +1980,11 @@
       const existing = accounts.findIndex(account => account.id === user.id);
       if (existing === -1) accounts.push(user);
       else accounts[existing] = user;
-      sessionStorage.setItem("keyflow_auth_session",JSON.stringify({id:user.id,token:token}));
+      sessionStorage.setItem("keyflow_auth_session",JSON.stringify({
+        id:user.id,
+        token:token,
+        accountType:user.accountType
+      }));
       return user;
     }
     function continueWithBackendUser(result) {
@@ -2230,6 +2294,7 @@
     let sessionVerificationProgress = 1;
     let sessionVerificationTimer = null;
     const sessionVerificationOverlay = document.getElementById("sessionVerification");
+    const sessionVerificationTitle = document.getElementById("sessionVerificationTitle");
     const sessionProgressBar = document.getElementById("sessionProgressBar");
     const sessionProgressFill = document.getElementById("sessionProgressFill");
     const sessionProgressPercent = document.getElementById("sessionProgressPercent");
@@ -2239,9 +2304,19 @@
       sessionProgressFill.style.width = value + "%";
       sessionProgressPercent.textContent = value + "%";
     }
-    function startSessionVerification() {
+    function setSessionVerificationTitle(accountType) {
+      const titles = {
+        landlord:"Verifying your Clasten LANDLORD WORKSPACE",
+        property_agent:"Verifying your Clasten PROPERTY AGENT WORKSPACE",
+        real_estate_agent:"Verifying your Clasten REAL ESTATE AGENT WORKSPACE",
+        tenant:"Opening tenant portal"
+      };
+      sessionVerificationTitle.textContent = titles[accountType] || "Verifying your Clasten workspace";
+    }
+    function startSessionVerification(accountType) {
       clearInterval(sessionVerificationTimer);
       sessionVerificationTimer = null;
+      setSessionVerificationTitle(accountType);
       updateSessionVerificationProgress(1);
       sessionVerificationOverlay.setAttribute("aria-hidden","false");
       document.body.classList.add("auth-checking");
@@ -2286,7 +2361,7 @@
       showAuthMessage(authError);
     }
     if (tenantAccessToken) {
-      startSessionVerification();
+      startSessionVerification("tenant");
       document.getElementById("publicShell").hidden = true;
       openTenantPortalFromLink(tenantAccessToken).catch(error => {
         if (/tenant portal link is invalid or has expired/i.test(String(error?.message || ""))) {
@@ -2296,8 +2371,9 @@
         showTenantPortalLinkError(error);
       });
     } else if (storedAuthSession?.token) {
-      startSessionVerification();
+      startSessionVerification(storedAuthSession.accountType);
       callAppsScript("verifySession",{token:storedAuthSession.token}).then(result => {
+        setSessionVerificationTitle(result.user.accountType);
         if (result.user.id !== storedAuthSession.id) throw new Error("This session does not match your account.");
         if (!hasWorkspaceAccount(result.user)) {
           stopSessionVerification();
@@ -3418,7 +3494,7 @@
           const input = document.getElementById("f"+i);
           if (input) input.value = propertyAgentConfigs[type].fields[i]?.[1] === "date"
             ? formatDateInputValue(value)
-            : value || "";
+            : formatModalFieldValue(value);
         });
       } else if (realEstateConfigs[type]) {
         record = realEstateData[type][index];
@@ -3426,18 +3502,18 @@
           const input = document.getElementById("f"+i);
           if (input) input.value = realEstateConfigs[type].fields[i]?.[1] === "date"
             ? formatDateInputValue(value)
-            : value || "";
+            : formatModalFieldValue(value);
         });
       } else if (type === "properties") {
         record = properties[index];
-        ["name","address","units","occupied","rent","image"].forEach((key,i) => { if (document.getElementById("f"+i)) document.getElementById("f"+i).value = record[key] || ""; });
+        ["name","address","units","occupied","rent","image"].forEach((key,i) => { if (document.getElementById("f"+i)) document.getElementById("f"+i).value = formatModalFieldValue(record[key]); });
       } else {
         record = ({tenants,leases,payments,maintenance,documents})[type][index];
         const editableFields = type === "documents" ? record.slice(0,6) : record;
         const dateInputs = {tenants:[6],leases:[2,3],payments:[2],documents:[3]}[type] || [];
         editableFields.forEach((value,i) => {
           const input = document.getElementById("f"+i);
-          if (input) input.value = dateInputs.includes(i) ? formatDateInputValue(value) : value || "";
+          if (input) input.value = dateInputs.includes(i) ? formatDateInputValue(value) : formatModalFieldValue(value);
         });
         if (type === "documents") {
           document.getElementById("documentTenantShare").value = record[6] || "";
