@@ -61,7 +61,7 @@ function configuredOrigins_() {
     const origin = String(value || "").trim();
     if (!origin) return;
     if (!/^https?:\/\/[^/?#]+$/.test(origin)) {
-      throw new Error("KEYFLOW_APP_ORIGINS and KEYFLOW_APP_ORIGIN must contain origins only, such as https://example.com.");
+      throw new Error("The Apps Script app-origin settings must contain origins only, such as https://example.com.");
     }
     if (origins.indexOf(origin) === -1) origins.push(origin);
   });
@@ -1406,7 +1406,7 @@ function initializePaystackPayment_(data) {
   const amount = interval === "yearly" ? plans[plan].yearlyPrice : plans[plan].monthlyPrice;
   const amountKobo = amount * 100;
   if (!Number.isSafeInteger(amountKobo)) throw new Error("The configured plan price is too large for Paystack.");
-  const reference = "keyflow-" + Utilities.getUuid().replace(/-/g, "");
+  const reference = "clasten-" + Utilities.getUuid().replace(/-/g, "");
   const transaction = paystackApiRequest_("/transaction/initialize", "post", {
     email: session.user.email,
     amount: amountKobo,
