@@ -193,6 +193,10 @@ function routeRequest_(data) {
       return revokeTenantPortalLink_(data);
     case "loadTenantPortal":
       return loadTenantPortal_(data);
+    case "loadTenantMaintenance":
+      return loadTenantMaintenance_(data);
+    case "loadMaintenanceNotifications":
+      return loadMaintenanceNotifications_(data);
     case "updateTenantPortalProfile":
       return updateTenantPortalProfile_(data);
     case "submitTenantMaintenance":
@@ -1017,6 +1021,25 @@ function loadWorkspace_(data) {
   return { ok: true, workspace: workspace, hasData: hasData };
 }
 
+function loadMaintenanceNotifications_(data) {
+  const session = verifySession_(data);
+  if (session.user.accountType !== "landlord") {
+    throw new Error("Maintenance notifications are only available in a Landlord workspace.");
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const maintenance = workspaceSheetRows_(workspaceSpreadsheet_(session.user.id), "Maintenance", [
+      "Request", "Property", "Priority", "Tenant", "Status", "Submitted", "Details"
+    ]).map(function(row) {
+      return row.slice(0, 7);
+    });
+    return { ok: true, maintenance: maintenance };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function tenantPortalTenantKey_(accountId, email) {
   const emailHash = sha256Base64_(String(email || "").trim().toLowerCase())
     .replace(/[^a-zA-Z0-9]/g, "");
@@ -1198,7 +1221,13 @@ function tenantPortalWorkspace_(link) {
 
 function loadTenantPortal_(data) {
   const link = verifyTenantPortalToken_(data.token);
-  return Object.assign({ ok: true }, tenantPortalWorkspace_(link));
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    return Object.assign({ ok: true }, tenantPortalWorkspace_(link));
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function tenantSheetRowForEmail_(spreadsheet, email) {
@@ -1218,6 +1247,38 @@ function tenantSheetRowForEmail_(spreadsheet, email) {
   });
   if (matches.length !== 1) throw new Error("This tenant profile is no longer available.");
   return { sheet: sheet, row: matches[0].row, rowNumber: matches[0].rowNumber };
+}
+
+function tenantNameIsUnique_(target, tenantName) {
+  if (!tenantName || target.sheet.getLastRow() < 2) return false;
+  return target.sheet.getRange(2, 1, target.sheet.getLastRow() - 1, 1)
+    .getValues()
+    .filter(function(row) { return String(row[0] || "") === tenantName; })
+    .length === 1;
+}
+
+function loadTenantMaintenance_(data) {
+  const link = verifyTenantPortalToken_(data.token);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const spreadsheet = workspaceSpreadsheet_(link.accountId);
+    const target = tenantSheetRowForEmail_(spreadsheet, link.tenantEmail);
+    const tenantName = String(target.row[0] || "");
+    if (!tenantNameIsUnique_(target, tenantName)) {
+      throw new Error("This tenant portal is unavailable. Ask your landlord to check the tenant profile.");
+    }
+    const maintenance = workspaceSheetRows_(spreadsheet, "Maintenance", [
+      "Request", "Property", "Priority", "Tenant", "Status", "Submitted", "Details"
+    ]).map(function(request) {
+      return request.slice(0, 7);
+    }).filter(function(request) {
+      return String(request[3] || "") === tenantName;
+    }).slice(-500);
+    return { ok: true, maintenance: maintenance };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function updateTenantPortalProfile_(data) {
@@ -1248,10 +1309,7 @@ function submitTenantMaintenance_(data) {
     const spreadsheet = workspaceSpreadsheet_(link.accountId);
     const target = tenantSheetRowForEmail_(spreadsheet, link.tenantEmail);
     const tenantName = String(target.row[0] || "");
-    const tenantNameMatches = target.sheet.getRange(2, 1, target.sheet.getLastRow() - 1, 1)
-      .getValues()
-      .filter(function(row) { return String(row[0] || "") === tenantName; });
-    if (!tenantName || tenantNameMatches.length !== 1) {
+    if (!tenantNameIsUnique_(target, tenantName)) {
       throw new Error("This tenant portal is unavailable. Ask your landlord to check the tenant profile.");
     }
     const propertyName = String(target.row[3] || "");

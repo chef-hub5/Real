@@ -289,7 +289,19 @@
     }
     .title-wrap h1 { margin: 0; font-size: 21px; letter-spacing: -0.5px; }
     .title-wrap p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
-    .top-actions { display: flex; align-items: center; gap: 10px; }
+    .top-actions { display: flex; align-items: center; gap: 10px; position: relative; }
+    .notification-wrap { position: relative; }
+    .notification-count { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px; display: grid; place-items: center; border-radius: 999px; background: var(--red); color: #fff; font-size: 9px; font-weight: 800; }
+    .notification-count[hidden] { display: none; }
+    .notification-panel { position: absolute; top: 46px; right: 0; z-index: 45; width: min(360px, calc(100vw - 32px)); max-height: min(440px, calc(100vh - 100px)); max-height: min(440px, calc(100dvh - 100px)); overflow-y: auto; padding: 14px; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 18px 45px rgba(16,24,79,.18); }
+    .notification-panel[hidden] { display: none; }
+    .notification-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); color: var(--navy); font-size: 12px; }
+    .notification-status { color: var(--muted); font-size: 10px; }
+    .notification-item { width: 100%; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; text-align: left; padding: 12px 0; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
+    .notification-item:last-child { border-bottom: 0; }
+    .notification-item:hover strong { color: var(--brand); }
+    .notification-item strong { display: block; font-size: 11px; }
+    .notification-item small { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; line-height: 1.4; }
     #workspaceReadOnlyNotice { color:var(--muted); }
     .workspace-read-only #addBtn,
     .workspace-read-only .actions { display:none !important; }
@@ -481,6 +493,13 @@
     .portal-table { overflow-x:auto; }
     .portal-table table { min-width:560px; }
     .portal-message { min-height:18px; color:var(--red); font-size:11px; margin-top:10px; }
+    .tenant-notifications { margin: 0 0 16px; padding: 14px 16px; border: 1px solid #dfe7fb; border-radius: 9px; background: #f7f9ff; }
+    .tenant-notifications h3 { margin: 0 0 8px; color: var(--navy); font-size: 12px; }
+    .tenant-notification { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 9px 0; border-top: 1px solid #e8ecf6; font-size: 11px; }
+    .tenant-notification:first-of-type { border-top: 0; }
+    .tenant-notification strong { display: block; }
+    .tenant-notification small { display: block; margin-top: 4px; color: var(--muted); line-height: 1.4; }
+    .tenant-refresh-status { margin: 0 0 12px; color: var(--muted); font-size: 10px; }
     .portal-doc { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid var(--line); font-size:12px; }
     .portal-doc:last-child { border-bottom:0; }
     .portal-doc small { display:block; color:var(--muted); margin-top:4px; }
@@ -537,6 +556,8 @@
     .receipt-head { background:var(--navy); color:#fff; padding:24px; border-radius:9px 9px 0 0; display:flex; justify-content:space-between; }
     .receipt-brand { font-size:20px; font-weight:800; }
     .receipt-status { background:#dceadf; color:#356247; border-radius:999px; height:26px; padding:0 10px; display:inline-flex; align-items:center; font-size:10px; font-weight:800; }
+    .receipt-status.pending { background:#f5eddf; color:#96702f; }
+    .receipt-status.overdue { background:#f4e7e7; color:#a64e4e; }
     .receipt-body { padding:24px; }
     .receipt-grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-bottom:24px; }
     .receipt-label { color:var(--muted); font-size:10px; text-transform:uppercase; font-weight:800; margin-bottom:5px; }
@@ -759,9 +780,16 @@
         </div>
         <div class="top-actions">
           <button class="secondary-btn" id="subscribeBtn" type="button" hidden>Subscribe</button>
-          <button class="icon-btn" id="notificationsBtn" aria-label="Notifications">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
-          </button>
+          <div class="notification-wrap" id="notificationWrap">
+            <button class="icon-btn" id="notificationsBtn" aria-label="Notifications" aria-expanded="false" aria-controls="notificationsPanel">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+              <span class="notification-count" id="notificationCount" hidden></span>
+            </button>
+            <div class="notification-panel" id="notificationsPanel" hidden>
+              <div class="notification-head"><strong>Maintenance notifications</strong><span class="notification-status" id="notificationSyncStatus"></span></div>
+              <div id="notificationItems"></div>
+            </div>
+          </div>
           <button class="primary-btn" id="addBtn">+ <span>Add new</span></button>
         </div>
       </header>
@@ -814,9 +842,11 @@
             </div>
             <div id="tenantPortalDashboard" style="display:none">
               <div class="portal-user-head"><div class="portal-user-title"><div class="avatar" id="portalAvatar">TN</div><div><div class="eyebrow">Tenant portal</div><h2 id="portalWelcomeName" style="font-size:18px;margin:4px 0">Welcome</h2><div class="property-address" id="portalPropertyLabel"></div></div></div><button class="secondary-btn" id="tenantLogout">Sign out</button></div>
+              <div class="tenant-notifications" id="tenantMaintenanceNotifications" hidden role="status" aria-live="polite"></div>
+              <p class="tenant-refresh-status" id="tenantPortalRefreshStatus" role="status" aria-live="polite"></p>
               <nav class="portal-tabs" aria-label="Tenant portal sections"><button class="portal-tab active" data-portal-tab="portalHome">Overview</button><button class="portal-tab" data-portal-tab="portalPayments">Payments</button><button class="portal-tab" data-portal-tab="portalDocuments">Documents</button><button class="portal-tab" data-portal-tab="portalMaintenance">Maintenance</button><button class="portal-tab" data-portal-tab="portalProfile">Profile</button></nav>
               <section class="portal-panel active" id="portalHome"><div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))"><article class="stat-card"><div class="stat-label">Monthly rent</div><div class="stat-value" id="portalRent">₦0</div></article><article class="stat-card"><div class="stat-label">Outstanding payments</div><div class="stat-value" id="portalBalance">₦0</div></article><article class="stat-card"><div class="stat-label">Lease status</div><div class="stat-value" id="portalLeaseStatus" style="font-size:18px">—</div></article></div><div class="card" style="padding:18px"><h2 style="font-size:14px;margin:0 0 12px">Your rental at a glance</h2><div class="activity-copy"><strong id="portalUnitLabel">Unit details</strong><span id="portalNextPayment">Next payment date not set</span></div></div></section>
-              <section class="portal-panel" id="portalPayments"><div class="card-head" style="padding-left:0"><h2>Payment history</h2></div><div class="portal-table"><table><thead><tr><th>Date</th><th>Property</th><th>Method</th><th>Amount</th><th>Status</th><th>Receipt</th></tr></thead><tbody id="tenantPaymentRows"></tbody></table></div></section>
+              <section class="portal-panel" id="portalPayments"><div class="card-head" style="padding-left:0"><h2>Payment history</h2></div><div class="portal-table"><table><thead><tr><th>Date</th><th>Property</th><th>Method</th><th>Amount</th><th>Status</th><th>Record</th></tr></thead><tbody id="tenantPaymentRows"></tbody></table></div></section>
               <section class="portal-panel" id="portalDocuments"><div class="card-head" style="padding-left:0"><h2>Your documents</h2></div><div id="tenantDocumentList"></div></section>
               <section class="portal-panel" id="portalMaintenance"><div class="card-head" style="padding-left:0"><h2>Maintenance requests</h2></div><div id="tenantMaintenanceList"></div><form class="portal-form" id="tenantMaintenanceForm"><h3 style="margin:0 0 14px;font-size:13px">Submit a request</h3><div class="field"><label for="tenantIssue">What needs attention?</label><input id="tenantIssue" required placeholder="e.g. Kitchen tap is leaking"></div><div class="field"><label for="tenantIssueDetails">Details</label><textarea id="tenantIssueDetails" placeholder="Share helpful details for the property manager"></textarea></div><div class="portal-action-row"><button class="primary-btn" type="submit">Send request</button></div></form></section>
               <section class="portal-panel" id="portalProfile"><div class="card-head" style="padding-left:0"><h2>Contact details</h2></div><form class="portal-form" id="tenantProfileForm"><div class="field"><label for="tenantProfileEmail">Email address (managed by your landlord)</label><input id="tenantProfileEmail" type="email" readonly></div><div class="field"><label for="tenantProfilePhone">Phone number</label><input id="tenantProfilePhone" type="tel"></div><div class="portal-action-row"><button class="primary-btn" type="submit">Save phone number</button></div></form></section>
@@ -977,6 +1007,12 @@
     let workspaceSyncRetryDelay = 5000;
     let workspaceSyncErrorNotified = false;
     let workspaceSyncVersion = 0;
+    let maintenanceNotificationTimer = null;
+    let maintenanceNotificationInFlight = false;
+    let maintenanceNotificationError = "";
+    let tenantPortalRefreshTimer = null;
+    let tenantPortalRefreshInFlight = false;
+    const PORTAL_REFRESH_INTERVAL_MS = 30000;
     let properties = [];
     let tenants = [];
     let leases = [];
@@ -1575,6 +1611,16 @@
       }
     });
     document.addEventListener("visibilitychange",() => {
+      if (document.visibilityState === "visible") {
+        if (tenantPortalAccess) {
+          clearTimeout(tenantPortalRefreshTimer);
+          refreshTenantPortalData();
+        }
+        if (activeAccount?.accountType === "landlord") {
+          clearTimeout(maintenanceNotificationTimer);
+          refreshMaintenanceNotifications();
+        }
+      }
       if (document.visibilityState === "visible" && activeAccount && workspaceSyncRetryNeeded) {
         clearTimeout(workspaceSyncRetryTimer);
         workspaceSyncRetryTimer = null;
@@ -2121,6 +2167,7 @@
         scheduleWorkspaceAccessCheck();
         initializeWorkspaceSync(storedAuthSession.token).then(() => {
           document.body.classList.remove("auth-checking");
+          refreshMaintenanceNotifications();
         }).catch(error => {
           document.body.classList.remove("auth-checking");
           showToast(error.message || "Could not load your workspace from Google Sheets.");
@@ -2166,6 +2213,42 @@
       switchPortalPanel("portalHome");
       navigate("tenantPortal");
       renderTenantPortal();
+      scheduleTenantPortalRefresh();
+    }
+
+    function scheduleTenantPortalRefresh(delay=PORTAL_REFRESH_INTERVAL_MS) {
+      clearTimeout(tenantPortalRefreshTimer);
+      if (!tenantPortalAccess?.token) return;
+      tenantPortalRefreshTimer = setTimeout(refreshTenantPortalData,delay);
+    }
+
+    async function refreshTenantPortalData() {
+      const token = tenantPortalAccess?.token;
+      if (!token || tenantPortalRefreshInFlight) return;
+      if (document.visibilityState !== "visible") {
+        scheduleTenantPortalRefresh(60000);
+        return;
+      }
+      tenantPortalRefreshInFlight = true;
+      try {
+        const result = await callAppsScript("loadTenantMaintenance",{token:token});
+        if (!Array.isArray(result.maintenance)) {
+          throw new Error("The tenant portal returned incomplete maintenance data.");
+        }
+        if (tenantPortalAccess?.token !== token) return;
+        maintenance = result.maintenance;
+        tenantPortalAccess.maintenance = result.maintenance;
+        document.getElementById("tenantPortalRefreshStatus").textContent = "";
+        renderTenantMaintenance(currentTenant());
+      } catch (error) {
+        if (tenantPortalAccess?.token === token) {
+          document.getElementById("tenantPortalRefreshStatus").textContent =
+            `Maintenance updates could not refresh: ${error.message || "Please try again shortly."}`;
+        }
+      } finally {
+        tenantPortalRefreshInFlight = false;
+        scheduleTenantPortalRefresh();
+      }
     }
 
     function showTenantPortalLinkError(error) {
@@ -2203,7 +2286,7 @@
     }
     function renderPayments(filter="", status="All statuses") {
       const filtered = payments.map((r,i) => ({r,i})).filter(x => x.r.join(" ").toLowerCase().includes(filter.toLowerCase()) && (status === "All statuses" || x.r[5] === status));
-      tableRows("paymentRows", filtered, x => { const r=x.r,i=x.i; const reminder = activeAccount?.accountType === "landlord" && String(r[5]).toLowerCase() !== "paid" && !workspaceReadOnly ? `<button class="link-btn" onclick="sendTenantReminder('rent',${i},this)">${isPaymentOverdue(r) ? "Send overdue notice" : "Send rent reminder"}</button>` : ""; return `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(r[2])}</td><td><strong>${formatNaira(r[3])}</strong></td><td>${escapeHtml(r[4])}</td><td>${badge(r[5])}</td><td><div class="actions">${reminder}${r[5] === "Paid" ? `<button class="table-action" title="View receipt" onclick="showReceipt(${i})">▣</button>` : ""}${actionButtons("payments",i)}</div></td></tr>`; });
+      tableRows("paymentRows", filtered, x => { const r=x.r,i=x.i; const reminder = activeAccount?.accountType === "landlord" && String(r[5]).toLowerCase() !== "paid" && !workspaceReadOnly ? `<button class="link-btn" onclick="sendTenantReminder('rent',${i},this)">${isPaymentOverdue(r) ? "Send overdue notice" : "Send rent reminder"}</button>` : ""; return `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(r[2])}</td><td><strong>${formatNaira(r[3])}</strong></td><td>${escapeHtml(r[4])}</td><td>${badge(r[5])}</td><td><div class="actions"><button class="table-action" title="View payment record for ${escapeHtml(r[0])}" onclick="showPaymentRecord(${i})">▣</button>${reminder}${actionButtons("payments",i)}</div></td></tr>`; });
     }
     function isPaymentOverdue(payment) {
       if (String(payment[5] || "").toLowerCase() === "overdue") return true;
@@ -2245,6 +2328,62 @@
     function renderMaintenance(filter="", priority="All priorities") {
       const filtered = maintenance.map((r,i) => ({r,i})).filter(x => x.r.join(" ").toLowerCase().includes(filter.toLowerCase()) && (priority === "All priorities" || x.r[2] === priority));
       tableRows("maintenanceRows", filtered, x => { const r=x.r,i=x.i; return `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(r[3])}</td><td>${badge(r[2])}</td><td>${badge(r[4])}</td><td>${escapeHtml(r[5])}</td><td>${actionButtons("maintenance",i)}</td></tr>`; });
+    }
+    function renderMaintenanceNotifications() {
+      const count = maintenance.filter(request =>
+        ["pending","new","submitted"].includes(String(request[4] || "").trim().toLowerCase())
+      ).length;
+      const countBadge = document.getElementById("notificationCount");
+      countBadge.textContent = count > 99 ? "99+" : String(count);
+      countBadge.hidden = count === 0;
+      document.getElementById("notificationsBtn").setAttribute(
+        "aria-label",count ? `Notifications, ${count} new maintenance request${count === 1 ? "" : "s"}` : "Notifications"
+      );
+      document.getElementById("notificationSyncStatus").textContent = maintenanceNotificationError;
+      const activeRequests = maintenance.map((record,index) => ({record,index}))
+        .filter(item => !["resolved","completed","closed"].includes(String(item.record[4] || "").trim().toLowerCase()))
+        .slice(-8)
+        .reverse();
+      document.getElementById("notificationItems").innerHTML = activeRequests.length
+        ? activeRequests.map(({record,index}) => `<button class="notification-item" type="button" data-maintenance-index="${index}"><span><strong>${escapeHtml(record[0])}</strong><small>${escapeHtml(record[3])} · ${escapeHtml(record[1])} · ${escapeHtml(record[5])}</small></span>${badge(record[4])}</button>`).join("")
+        : `<div class="empty-state" style="padding:20px 8px"><strong>No open maintenance requests</strong>New tenant requests will appear here.</div>`;
+    }
+    function scheduleMaintenanceNotificationRefresh(delay=PORTAL_REFRESH_INTERVAL_MS) {
+      clearTimeout(maintenanceNotificationTimer);
+      if (activeAccount?.accountType !== "landlord") return;
+      maintenanceNotificationTimer = setTimeout(refreshMaintenanceNotifications,delay);
+    }
+    async function refreshMaintenanceNotifications() {
+      if (activeAccount?.accountType !== "landlord" || maintenanceNotificationInFlight) return;
+      if (document.visibilityState !== "visible" || workspaceSyncQueued ||
+          workspaceSyncInFlight || workspaceSyncRetryNeeded) {
+        scheduleMaintenanceNotificationRefresh();
+        return;
+      }
+      const authSession = parseJSON(sessionStorage.getItem("keyflow_auth_session"),null);
+      if (!authSession?.token) {
+        maintenanceNotificationError = "Sign in again to refresh maintenance notifications.";
+        renderMaintenanceNotifications();
+        return;
+      }
+      const startingVersion = workspaceSyncVersion;
+      maintenanceNotificationInFlight = true;
+      try {
+        const result = await callAppsScript("loadMaintenanceNotifications",{token:authSession.token});
+        if (!Array.isArray(result.maintenance)) {
+          throw new Error("The backend returned invalid maintenance notification data.");
+        }
+        if (startingVersion !== workspaceSyncVersion || workspaceSyncQueued || workspaceSyncInFlight) return;
+        maintenance = result.maintenance;
+        maintenanceNotificationError = "";
+        refreshAll();
+      } catch (error) {
+        maintenanceNotificationError = error.message || "Maintenance notifications could not refresh.";
+        renderMaintenanceNotifications();
+      } finally {
+        maintenanceNotificationInFlight = false;
+        scheduleMaintenanceNotificationRefresh();
+      }
     }
     function renderDocuments(filter="") {
       const rows = documents.map((record,index) => ({record,index}))
@@ -2647,6 +2786,25 @@
     function currentTenant() {
       return tenantPortalAccess ? tenantPortalAccess.tenant : null;
     }
+    function renderTenantMaintenance(tenant) {
+      const notice = document.getElementById("tenantMaintenanceNotifications");
+      if (!tenant) {
+        notice.hidden = true;
+        notice.innerHTML = "";
+        return;
+      }
+      const requests = maintenance.filter(request => request[3] === tenant[0]);
+      const statusUpdates = requests.filter(request =>
+        !["pending","new","submitted"].includes(String(request[4] || "").trim().toLowerCase())
+      ).reverse();
+      notice.hidden = statusUpdates.length === 0;
+      notice.innerHTML = statusUpdates.length
+        ? `<h3>Maintenance updates</h3>${statusUpdates.map(request => `<div class="tenant-notification"><div><strong>${escapeHtml(request[0])}</strong><small>${escapeHtml(request[1])} · ${escapeHtml(request[5])}${request[6] ? ` · ${escapeHtml(request[6])}` : ""}</small></div>${badge(request[4])}</div>`).join("")}`
+        : "";
+      document.getElementById("tenantMaintenanceList").innerHTML = requests.length
+        ? requests.map(request => `<div class="portal-doc"><div><strong>${escapeHtml(request[0])}</strong><small>${escapeHtml(request[1])} · ${escapeHtml(request[5])}</small>${request[6] ? `<small>${escapeHtml(request[6])}</small>` : ""}</div>${badge(request[4])}</div>`).join("")
+        : `<div class="empty-state"><strong>No maintenance requests</strong>Submit a request below if something needs attention.</div>`;
+    }
     function updateShellProfile() {
       const tenant = currentTenant();
       if (tenant) {
@@ -2691,12 +2849,11 @@
       document.getElementById("portalBalance").textContent = formatNaira(due);
       document.getElementById("tenantPaymentRows").innerHTML = tenantPayments.length ? tenantPayments.map(payment => {
         const index = payments.indexOf(payment);
-        return `<tr><td>${escapeHtml(payment[2])}</td><td>${escapeHtml(payment[1])}</td><td>${escapeHtml(payment[4])}</td><td><strong>${formatNaira(payment[3])}</strong></td><td>${badge(payment[5])}</td><td>${payment[5] === "Paid" ? `<button class="link-btn" onclick="showReceipt(${index})">View</button>` : "—"}</td></tr>`;
+        return `<tr><td>${escapeHtml(payment[2])}</td><td>${escapeHtml(payment[1])}</td><td>${escapeHtml(payment[4])}</td><td><strong>${formatNaira(payment[3])}</strong></td><td>${badge(payment[5])}</td><td><button class="link-btn" onclick="showPaymentRecord(${index})">View</button></td></tr>`;
       }).join("") : `<tr><td colspan="6"><div class="empty-state"><strong>No payment history yet</strong>Your landlord’s payment records will appear here.</div></td></tr>`;
       const tenantDocuments = documents.filter(doc => doc[1] === tenant[0] || doc[1] === tenant[2] || doc[1] === "All properties");
       document.getElementById("tenantDocumentList").innerHTML = tenantDocuments.length ? tenantDocuments.map(doc => `<div class="portal-doc"><div><strong>${escapeHtml(doc[0])}</strong><small>${escapeHtml(doc[3] || "Document")}</small></div>${doc[4] ? `<a class="link-btn" href="${escapeHtml(doc[4])}" target="_blank" rel="noopener">Open</a>` : `<span class="activity-time">Ask your landlord for a copy</span>`}</div>`).join("") : `<div class="empty-state"><strong>No documents shared yet</strong>Ask your landlord to share a lease or property document.</div>`;
-      const requests = maintenance.filter(request => request[3] === tenant[0]);
-      document.getElementById("tenantMaintenanceList").innerHTML = requests.length ? requests.map(request => `<div class="portal-doc"><div><strong>${escapeHtml(request[0])}</strong><small>${escapeHtml(request[1])} · ${escapeHtml(request[5])}</small></div>${badge(request[4])}</div>`).join("") : `<div class="empty-state"><strong>No maintenance requests</strong>Submit a request below if something needs attention.</div>`;
+      renderTenantMaintenance(tenant);
       document.getElementById("tenantProfileEmail").value = tenant[1] || "";
       document.getElementById("tenantProfilePhone").value = tenant[7] || "";
     }
@@ -2781,6 +2938,7 @@
     document.getElementById("tenantLogout").addEventListener("click",() => {
       if (tenantAccessToken) {
         tenantAccessToken = "";
+        clearTimeout(tenantPortalRefreshTimer);
         tenantPortalAccess = null;
         tenants = [];
         payments = [];
@@ -2826,6 +2984,7 @@
     });
     document.getElementById("tenantMaintenanceForm").addEventListener("submit",async event => {
       event.preventDefault();
+      const form = event.currentTarget;
       if (workspaceReadOnly) return;
       const tenant = currentTenant();
       if (!tenant) return;
@@ -2835,7 +2994,7 @@
         showToast("A valid tenant portal link is required to submit a maintenance request.");
         return;
       }
-      const submitButton = event.currentTarget.querySelector('button[type="submit"]');
+      const submitButton = form.querySelector('button[type="submit"]');
       submitButton.disabled = true;
       try {
         const result = await callAppsScript("submitTenantMaintenance",{
@@ -2844,7 +3003,7 @@
           details:document.getElementById("tenantIssueDetails").value.trim()
         });
         maintenance.push(result.request);
-        event.currentTarget.reset();
+        form.reset();
         renderTenantPortal();
         switchPortalPanel("portalMaintenance");
         showToast("Maintenance request submitted.");
@@ -3224,7 +3383,7 @@
       saveData();
       closeModal();
       refreshAll();
-      if (modalType === "payments" && record[5] === "Paid") showReceipt(editIndex === null ? payments.length - 1 : editIndex);
+      if (modalType === "payments" && record[5] === "Paid") showPaymentRecord(editIndex === null ? payments.length - 1 : editIndex);
       else showToast(editIndex === null ? "Record added successfully" : "Record updated successfully");
     });
     document.getElementById("saveSettings").addEventListener("click", () => {
@@ -3249,7 +3408,33 @@
       saveData();
       showToast("Settings saved.");
     });
-    document.getElementById("notificationsBtn").addEventListener("click", () => showToast("You're all caught up"));
+    document.getElementById("notificationsBtn").addEventListener("click",event => {
+      const panel = document.getElementById("notificationsPanel");
+      panel.hidden = !panel.hidden;
+      event.currentTarget.setAttribute("aria-expanded",String(!panel.hidden));
+      if (!panel.hidden) renderMaintenanceNotifications();
+    });
+    document.getElementById("notificationItems").addEventListener("click",event => {
+      const item = event.target.closest("[data-maintenance-index]");
+      if (!item) return;
+      const index = Number(item.dataset.maintenanceIndex);
+      const record = maintenance[index];
+      document.getElementById("notificationsPanel").hidden = true;
+      document.getElementById("notificationsBtn").setAttribute("aria-expanded","false");
+      if (!record) return;
+      if (workspaceReadOnly) {
+        navigate("maintenance");
+        document.getElementById("maintenanceSearch").value = record[0];
+        renderMaintenance(record[0],document.getElementById("maintenanceFilter").value);
+      } else {
+        openEdit("maintenance",index);
+      }
+    });
+    document.addEventListener("click",event => {
+      if (event.target.closest("#notificationWrap")) return;
+      document.getElementById("notificationsPanel").hidden = true;
+      document.getElementById("notificationsBtn").setAttribute("aria-expanded","false");
+    });
     document.getElementById("exportReport").addEventListener("click", () => {
       const rows = [["Property","Units","Occupancy","Revenue","Expenses","NOI"], ...properties.map(p => {
         const revenue = payments.filter(payment => payment[5] === "Paid" && payment[1] === p.name).reduce((sum,payment) => sum + Number(payment[3] || 0),0);
@@ -3271,6 +3456,7 @@
       renderLeases(document.getElementById("leaseSearch").value,document.getElementById("leaseFilter").value);
       renderPayments(document.getElementById("paymentSearch").value,document.getElementById("paymentFilter").value);
       renderMaintenance(document.getElementById("maintenanceSearch").value,document.getElementById("maintenanceFilter").value);
+      renderMaintenanceNotifications();
       renderDocuments(document.getElementById("documentSearch").value);
       renderRealEstatePortal();
       renderPropertyAgentPortal();
@@ -3368,21 +3554,24 @@
       refreshAll();
       showToast("Record deleted successfully");
     }
-    function showReceipt(index) {
+    function showPaymentRecord(index) {
       const p = payments[index];
       if (!p) return;
-      const receiptNumber = "RCP-" + String(index + 1).padStart(5,"0");
+      const status = String(p[5] || "Pending");
+      const isPaid = status.trim().toLowerCase() === "paid";
+      const recordNumber = (isPaid ? "RCP-" : "PAY-") + String(index + 1).padStart(5,"0");
+      const statusClass = ({paid:"paid",pending:"pending",overdue:"overdue"})[status.trim().toLowerCase()] || "";
       document.getElementById("receiptBackdrop").classList.add("open");
       document.getElementById("printReceipt").innerHTML = `
         <div class="receipt" id="receiptContent">
-          <div class="receipt-head"><div><div class="receipt-brand">Clasten Homes</div><div style="font-size:11px;margin-top:5px">Payment receipt</div></div><span class="receipt-status">PAID</span></div>
+          <div class="receipt-head"><div><div class="receipt-brand">Clasten Homes</div><div style="font-size:11px;margin-top:5px">${isPaid ? "Payment receipt" : "Payment record"}</div></div><span class="receipt-status ${statusClass}">${escapeHtml(status)}</span></div>
           <div class="receipt-body">
-            <div style="display:flex;justify-content:space-between;margin-bottom:22px"><div><div class="receipt-label">Receipt number</div><div class="receipt-value">${receiptNumber}</div></div><div style="text-align:right"><div class="receipt-label">Payment date / due date</div><div class="receipt-value">${escapeHtml(p[2] || new Date().toLocaleDateString())}</div></div></div>
-            <div class="receipt-grid"><div><div class="receipt-label">Received from</div><div class="receipt-value">${escapeHtml(p[0])}</div></div><div><div class="receipt-label">Property</div><div class="receipt-value">${escapeHtml(p[1])}</div></div><div><div class="receipt-label">Payment method</div><div class="receipt-value">${escapeHtml(p[4])}</div></div><div><div class="receipt-label">Status</div><div class="receipt-value">Paid in full</div></div></div>
-            <div class="receipt-total"><span><strong style="display:block;font-size:12px">Amount received</strong><span style="font-size:10px;color:var(--muted)">Rent payment</span></span><strong>${formatNaira(p[3])}</strong></div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:22px"><div><div class="receipt-label">${isPaid ? "Receipt number" : "Record number"}</div><div class="receipt-value">${recordNumber}</div></div><div style="text-align:right"><div class="receipt-label">Payment date / due date</div><div class="receipt-value">${escapeHtml(p[2] || new Date().toLocaleDateString())}</div></div></div>
+            <div class="receipt-grid"><div><div class="receipt-label">Tenant</div><div class="receipt-value">${escapeHtml(p[0])}</div></div><div><div class="receipt-label">Property</div><div class="receipt-value">${escapeHtml(p[1])}</div></div><div><div class="receipt-label">Payment method</div><div class="receipt-value">${escapeHtml(p[4])}</div></div><div><div class="receipt-label">Status</div><div class="receipt-value">${escapeHtml(status)}</div></div></div>
+            <div class="receipt-total"><span><strong style="display:block;font-size:12px">${isPaid ? "Amount received" : "Amount due"}</strong><span style="font-size:10px;color:var(--muted)">Rent payment</span></span><strong>${formatNaira(p[3])}</strong></div>
           </div>
         </div>
-        <div class="modal-footer"><button class="secondary-btn" onclick="closeReceipt()">Close</button><button class="secondary-btn" onclick="sendReceipt(${index})">Send</button><button class="secondary-btn" onclick="window.print()">Print</button><button class="primary-btn" onclick="downloadReceipt(${index})">Download</button></div>`;
+        <div class="modal-footer"><button class="secondary-btn" onclick="closeReceipt()">Close</button>${isPaid ? `<button class="secondary-btn" onclick="sendReceipt(${index})">Send receipt</button>` : ""}<button class="secondary-btn" onclick="window.print()">Print</button>${isPaid ? `<button class="primary-btn" onclick="downloadReceipt(${index})">Download receipt</button>` : ""}</div>`;
     }
     function closeReceipt() { document.getElementById("receiptBackdrop").classList.remove("open"); }
     function sendReceipt(index) {
