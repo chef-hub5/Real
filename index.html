@@ -80,10 +80,9 @@
     .public-hero-actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:24px; }
     .public-trust { display:flex; gap:18px; flex-wrap:wrap; color:#64708f; font-size:11px; margin-top:23px; }
     .public-trust span::before { content:"✓"; color:var(--brand); font-weight:900; margin-right:6px; }
-    .hero-art { min-height:340px; border-radius:22px; background:linear-gradient(145deg,#dffaff,#dce5ff 62%,#eee5ff); position:relative; overflow:hidden; padding:24px; }
-    .hero-building { position:absolute; bottom:-16px; left:15%; width:70%; height:76%; background:#f8f9ff; clip-path:polygon(50% 0,100% 25%,100% 100%,0 100%,0 25%); filter:drop-shadow(0 10px 24px #263e8c30); }
-    .hero-building::before { content:""; position:absolute; top:35%; left:18%; width:64%; height:36%; background:repeating-linear-gradient(90deg,#4271f2 0 30px,transparent 30px 52px),repeating-linear-gradient(0deg,#4271f2 0 25px,transparent 25px 48px); opacity:.82; }
-    .hero-building::after { content:""; position:absolute; bottom:0; left:43%; width:16%; height:33%; background:#d2ddff; }
+    .hero-art { min-height:340px; border-radius:22px; background:#dce5ff; position:relative; overflow:hidden; padding:24px; }
+    .hero-photo { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; }
+    .hero-art::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(16,24,79,.03) 35%,rgba(16,24,79,.28) 100%); pointer-events:none; }
     .hero-floating { position:absolute; z-index:2; background:#fff; border:1px solid #ffffffc9; border-radius:12px; box-shadow:0 15px 42px #263e8c20; padding:13px 15px; }
     .hero-floating small { display:block; color:var(--muted); font-size:9px; font-weight:750; }
     .hero-floating strong { display:block; margin-top:5px; font-size:16px; }
@@ -141,6 +140,74 @@
     .contact-card p { flex:1; margin:0 0 18px; color:var(--muted); font-size:12px; line-height:1.6; }
     .contact-note { margin:12px 0 0; color:var(--muted); font-size:10px; text-align:center; }
     .contact-scroll-hint { display:none; margin:0 0 8px; color:var(--muted); font-size:10px; text-align:center; }
+    .public-shell {
+      background:linear-gradient(145deg,#080d29 0%,#10184f 58%,#17245e 100%);
+      color:#eaf0ff;
+    }
+    .public-shell .public-nav {
+      background:rgba(8,13,41,.96);
+      border-bottom-color:rgba(174,193,255,.16);
+      backdrop-filter:blur(14px);
+    }
+    .public-shell .public-brand { color:#fff; }
+    .public-shell .public-link { color:#ccd6f5; }
+    .public-shell .public-link:hover { color:#fff; }
+    .public-shell .public-hero h1,
+    .public-shell .public-section-head h2,
+    .public-shell .plan-name,
+    .public-shell .plan-price,
+    .public-shell .faq-item summary,
+    .public-shell .contact-card h3,
+    .public-shell .public-feature h3,
+    .public-shell .subscription-hero h2,
+    .public-shell .subscription-status strong { color:#fff; }
+    .public-shell .public-hero p,
+    .public-shell .public-section-head p,
+    .public-shell .public-feature p,
+    .public-shell .plan-description,
+    .public-shell .plan-billing-note,
+    .public-shell .plan-price small,
+    .public-shell .plan-list,
+    .public-shell .public-footnote,
+    .public-shell .faq-item p,
+    .public-shell .contact-card p,
+    .public-shell .contact-note,
+    .public-shell .contact-scroll-hint,
+    .public-shell .subscription-hero p,
+    .public-shell .subscription-status span,
+    .public-shell .subscription-status small { color:#bac5df; }
+    .public-shell .public-kicker { color:#72d8ef; }
+    .public-shell .trial-badge {
+      border-color:rgba(114,216,239,.28);
+      background:rgba(114,216,239,.1);
+      color:#82dcef;
+    }
+    .public-shell .public-feature,
+    .public-shell .plan-card,
+    .public-shell .faq-item,
+    .public-shell .contact-card,
+    .public-shell .subscription-hero,
+    .public-shell .subscription-status {
+      border-color:rgba(174,193,255,.18);
+      background:rgba(255,255,255,.075);
+      box-shadow:0 16px 38px rgba(0,0,0,.12);
+    }
+    .public-shell .plan-card.featured { border-color:#00c8ee; box-shadow:0 18px 44px rgba(0,200,238,.12); }
+    .public-shell .public-feature-icon { background:rgba(114,216,239,.12); color:#72d8ef; }
+    .public-shell .billing-switch { background:rgba(255,255,255,.08); }
+    .public-shell .billing-switch button { color:#bac5df; }
+    .public-shell .billing-switch button.active { background:rgba(255,255,255,.14); color:#fff; }
+    .public-shell .public-footer {
+      border-top-color:rgba(174,193,255,.16);
+      background:rgba(8,13,41,.72);
+      color:#9facd1;
+    }
+    .public-shell .secondary-btn {
+      border-color:rgba(174,193,255,.28);
+      background:rgba(255,255,255,.08);
+      color:#fff;
+    }
+    .public-shell .public-trust { color:#bac5df; }
     .auth-layer { position:fixed; inset:0; display:none; place-items:center; overflow-y:auto; padding:18px; background:#111b58e6; z-index:100; }
     .auth-layer.open { display:grid; }
     .auth-card { display:flex; flex-direction:column; width:min(440px,100%); max-height:calc(100vh - 36px); max-height:calc(100dvh - 36px); background:#fff; border-radius:14px; box-shadow:0 30px 90px #0004; overflow:hidden; }
@@ -164,7 +231,7 @@
     @media (max-width:760px) {
       .public-nav { padding:0 16px; }
       .public-nav { position:relative; }
-      .public-mobile-menu { display:grid; flex:0 0 auto; }
+      .public-mobile-menu { display:grid !important; flex:0 0 auto; }
       .public-nav-links {
         display:none;
         position:absolute;
@@ -176,10 +243,10 @@
         align-items:stretch;
         flex-direction:column;
         gap:6px;
-        border:1px solid var(--line);
+        border:1px solid rgba(174,193,255,.18);
         border-radius:10px;
-        background:#fff;
-        box-shadow:0 16px 36px rgba(16,24,79,.18);
+        background:#10184f;
+        box-shadow:0 16px 36px rgba(0,0,0,.28);
       }
       .public-nav-links.open { display:flex; }
       .public-nav-links > * { width:100%; justify-content:center; }
@@ -598,6 +665,7 @@
       #printReceipt { position:absolute; left:0; top:0; width:100%; margin:0; border:0; }
     }
     .mobile-menu { display: none; }
+    .public-mobile-menu { display: none !important; }
     @media (max-width: 1050px) {
       .stats { grid-template-columns: repeat(2,1fr); }
       .grid-2 { grid-template-columns: 1fr; }
@@ -726,9 +794,9 @@
           <div class="public-hero-actions"><button class="primary-btn" data-auth="signup">Start your free trial →</button><button class="secondary-btn" data-inquiry="demo">Request a demo</button></div>
           <div class="public-trust"><span>Rental property operations</span><span>Real estate deal pipeline</span><span>Independent workspaces</span></div>
         </div>
-        <div class="hero-art" aria-label="Illustration of a managed rental property">
+        <div class="hero-art" role="img" aria-label="Modern house representing a managed property">
+          <img class="hero-photo" src="hero-property.jpg" alt="Modern residential house">
           <div class="hero-floating hero-float-one"><small>Portfolio occupancy</small><strong>All in one view</strong></div>
-          <div class="hero-building"></div>
           <div class="hero-floating hero-float-two"><small>Property operations</small><strong>Less scattered. More organized.</strong></div>
         </div>
       </section>
@@ -754,9 +822,9 @@
           </div>
         </div>
         <div class="public-pricing">
-          <article class="plan-card"><div class="plan-name" data-plan-name="starter">Starter</div><div class="plan-price" data-plan-price="starter">—</div><div class="plan-billing-note" data-plan-note="starter"></div><p class="plan-description">A clear starting point for independent property professionals.</p><ul class="plan-list" data-plan-features="starter"><li>Loading plan limits…</li></ul><button class="secondary-btn" data-plan="starter" disabled>Choose Starter</button></article>
-          <article class="plan-card featured"><span class="plan-popular">MOST POPULAR</span><div class="plan-name" data-plan-name="growth">Growth</div><div class="plan-price" data-plan-price="growth">—</div><div class="plan-billing-note" data-plan-note="growth"></div><p class="plan-description">For growing teams organizing more day-to-day operations.</p><ul class="plan-list" data-plan-features="growth"><li>Loading plan limits…</li></ul><button class="primary-btn" data-plan="growth" disabled>Choose Growth</button></article>
-          <article class="plan-card"><div class="plan-name" data-plan-name="portfolio">Portfolio</div><div class="plan-price" data-plan-price="portfolio">—</div><div class="plan-billing-note" data-plan-note="portfolio"></div><p class="plan-description">For established businesses coordinating a broader portfolio.</p><ul class="plan-list" data-plan-features="portfolio"><li>Loading plan limits…</li></ul><button class="secondary-btn" data-plan="portfolio" disabled>Choose Portfolio</button></article>
+          <article class="plan-card"><div class="plan-name" data-plan-name="starter">Starter</div><div class="plan-price" data-plan-price="starter">—</div><div class="plan-billing-note" data-plan-note="starter"></div><p class="plan-description">A clear starting point for independent property professionals.</p><ul class="plan-list" data-plan-features="starter"><li>Loading plan limits…</li><li>2-3 days of hands-on training</li></ul><button class="secondary-btn" data-plan="starter" disabled>Choose Starter</button></article>
+          <article class="plan-card featured"><span class="plan-popular">MOST POPULAR</span><div class="plan-name" data-plan-name="growth">Growth</div><div class="plan-price" data-plan-price="growth">—</div><div class="plan-billing-note" data-plan-note="growth"></div><p class="plan-description">For growing teams organizing more day-to-day operations.</p><ul class="plan-list" data-plan-features="growth"><li>Loading plan limits…</li><li>2-3 days of hands-on training</li></ul><button class="primary-btn" data-plan="growth" disabled>Choose Growth</button></article>
+          <article class="plan-card"><div class="plan-name" data-plan-name="portfolio">Portfolio</div><div class="plan-price" data-plan-price="portfolio">—</div><div class="plan-billing-note" data-plan-note="portfolio"></div><p class="plan-description">For established businesses coordinating a broader portfolio.</p><ul class="plan-list" data-plan-features="portfolio"><li>Loading plan limits…</li><li>2-3 days of hands-on training</li></ul><button class="secondary-btn" data-plan="portfolio" disabled>Choose Portfolio</button></article>
         </div>
         <p class="public-footnote" id="planConfigStatus" aria-live="polite"></p>
       </section>
@@ -1261,6 +1329,7 @@
           `Property Agent: ${formatPlanLimit(propertyAgent.properties)} properties and ${formatPlanLimit(propertyAgent.units)} units`,
           `Real Estate Agent: ${formatPlanLimit(realEstate.listings)} active listings and ${formatPlanLimit(realEstate.leads)} leads`,
           "Account-specific Google Sheet workspace",
+          "2-3 days of hands-on training",
           "14-day trial with full access; no payment details to start"
         ];
         list.replaceChildren();
@@ -1372,7 +1441,7 @@
         const amount = isCurrentPlan && Number.isFinite(savedAmount) && savedAmount > 0
           ? savedAmount
           : interval === "yearly" ? plan.yearlyPrice : plan.price;
-        const features = [...getLimitFeatures(limits),"Independent account workspace"];
+        const features = [...getLimitFeatures(limits),"Independent account workspace","2-3 days of hands-on training"];
         if (!currentPaidPlan) features.push("Secure Paystack checkout");
         const badge = isCurrentPlan ? "YOUR CURRENT PLAN" : key === "growth" ? "MOST POPULAR" : "";
         const chooseButton = currentPaidPlan
