@@ -52,22 +52,16 @@
       .session-progress-fill { transition:none; }
     }
     .public-shell { min-height:100vh; background:var(--cream); }
-    .public-nav { position:sticky; top:0; z-index:20; height:76px; padding:0 clamp(18px,6vw,84px); display:flex; align-items:center; justify-content:space-between; background:#fff; border-bottom:1px solid var(--line); }
+    .public-header { position:sticky; top:0; z-index:20; }
+    .public-utility-header { min-height:40px; padding:5px clamp(18px,6vw,84px); display:flex; align-items:center; justify-content:flex-end; gap:14px; background:#f2f5ff; border-bottom:1px solid var(--line); }
+    .public-utility-header .public-link { padding:6px 8px; }
+    .public-utility-header .trial-badge { margin:0 auto 0 0; }
+    .public-nav { height:76px; padding:0 clamp(18px,6vw,84px); display:flex; align-items:center; justify-content:space-between; background:#fff; border-bottom:1px solid var(--line); }
     .public-brand { display:flex; align-items:center; gap:4px; color:var(--navy); font-size:19px; font-weight:850; letter-spacing:-.4px; }
     .public-brand .brand-mark { width:40px; height:40px; border-radius:9px; background:transparent; overflow:hidden; flex:0 0 auto; }
-    .public-brand .public-brand-name { display:inline-block; white-space:nowrap; clip-path:inset(0 100% 0 0); opacity:0; transform:translateX(-6px); animation:brand-name-cycle 9s infinite; }
-    @keyframes brand-name-cycle {
-      0% { clip-path:inset(0 100% 0 0); opacity:0; transform:translateX(-6px); animation-timing-function:cubic-bezier(.22,.68,0,1.02); }
-      42% { clip-path:inset(0 0 0 0); opacity:1; transform:translateX(0); animation-timing-function:linear; }
-      60% { clip-path:inset(0 0 0 0); opacity:1; transform:translateX(0); animation-timing-function:cubic-bezier(.4,0,.2,1); }
-      100% { clip-path:inset(0 100% 0 0); opacity:0; transform:translateX(-6px); }
-    }
+    .public-brand .public-brand-name { display:inline-block; white-space:nowrap; }
     .brand-mark img { display:block; width:100%; height:100%; object-fit:contain; border-radius:inherit; }
-    @media (prefers-reduced-motion:reduce) {
-      .public-brand .public-brand-name { clip-path:none; opacity:1; transform:none; animation:none; }
-    }
     .public-nav-links { display:flex; align-items:center; gap:12px; }
-    .public-nav-links #publicSubscribeButton { white-space:nowrap; }
     .public-nav-links > .primary-btn { white-space:nowrap; }
     .public-mobile-menu { display:none; }
     .public-link { border:0; background:none; padding:9px 12px; color:#4e5a80; font-size:13px; font-weight:750; }
@@ -83,7 +77,7 @@
     .hero-art { min-height:340px; border-radius:22px; background:#dce5ff; position:relative; overflow:hidden; padding:24px; }
     .hero-photo { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; }
     .hero-art::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(16,24,79,.03) 35%,rgba(16,24,79,.28) 100%); pointer-events:none; }
-    .hero-floating { position:absolute; z-index:2; background:#fff; border:1px solid #ffffffc9; border-radius:12px; box-shadow:0 15px 42px #263e8c20; padding:13px 15px; }
+    .hero-floating { position:absolute; z-index:2; background:#fff; color:var(--text); border:1px solid #ffffffc9; border-radius:12px; box-shadow:0 15px 42px #263e8c20; padding:13px 15px; }
     .hero-floating small { display:block; color:var(--muted); font-size:9px; font-weight:750; }
     .hero-floating strong { display:block; margin-top:5px; font-size:16px; }
     .hero-float-one { top:35px; left:20px; }
@@ -120,6 +114,7 @@
     .plan-name { font-size:14px; font-weight:850; }
     .plan-price { margin:15px 0 2px; color:var(--navy); font-size:30px; letter-spacing:-1px; font-weight:850; }
     .plan-price small { color:var(--muted); font-size:11px; letter-spacing:0; font-weight:600; }
+    .plan-price del { margin-right:6px; color:var(--muted); font-size:14px; letter-spacing:0; font-weight:600; }
     .plan-billing-note { min-height:15px; color:var(--muted); font-size:10px; }
     .plan-description { min-height:34px; color:var(--muted); font-size:11px; line-height:1.5; }
     .plan-list { display:grid; gap:10px; padding:0; margin:17px 0 20px; list-style:none; color:#4d5c87; font-size:11px; }
@@ -149,9 +144,15 @@
       border-bottom-color:rgba(174,193,255,.16);
       backdrop-filter:blur(14px);
     }
+    .public-shell .public-utility-header {
+      background:rgba(255,255,255,.045);
+      border-bottom-color:rgba(174,193,255,.12);
+    }
     .public-shell .public-brand { color:#fff; }
     .public-shell .public-link { color:#ccd6f5; }
     .public-shell .public-link:hover { color:#fff; }
+    .public-shell .public-utility-header .public-link { color:#bac5df; }
+    .public-shell .public-utility-header .public-link:hover { color:#fff; }
     .public-shell .public-hero h1,
     .public-shell .public-section-head h2,
     .public-shell .plan-name,
@@ -167,6 +168,7 @@
     .public-shell .plan-description,
     .public-shell .plan-billing-note,
     .public-shell .plan-price small,
+    .public-shell .plan-price del,
     .public-shell .plan-list,
     .public-shell .public-footnote,
     .public-shell .faq-item p,
@@ -228,17 +230,19 @@
     .demo-notice { margin-top:12px; padding:10px; border-radius:7px; background:#f6f1e7; color:#755c2d; font-size:10px; line-height:1.5; }
     .sidebar-signout { margin:6px 6px 0; width:calc(100% - 12px); border:1px solid #ffffff1f; border-radius:7px; padding:8px; background:#ffffff0b; color:#d1d9ff; font-size:11px; text-align:left; }
     .sidebar-signout:hover { background:#ffffff15; color:#fff; }
-    @media (max-width:760px) {
-      .public-nav { padding:0 16px; }
-      .public-nav { position:relative; }
+    @media (max-width:1020px) {
+      .public-nav { padding:0 16px; position:relative; }
       .public-mobile-menu { display:grid !important; flex:0 0 auto; }
+      .public-hero { grid-template-columns:1fr; gap:24px; min-height:0; padding:42px 0; }
+      .public-hero h1 { max-width:760px; }
+      .hero-art { min-height:320px; }
       .public-nav-links {
         display:none;
         position:absolute;
         top:calc(100% + 4px);
         right:12px;
         z-index:30;
-        width:min(260px,calc(100vw - 24px));
+        width:min(340px,calc(100vw - 24px));
         padding:10px;
         align-items:stretch;
         flex-direction:column;
@@ -253,6 +257,14 @@
       .public-nav-links .public-link { padding:10px; font-size:13px; }
       .public-nav-links .primary-btn,
       .public-nav-links .secondary-btn { height:38px; font-size:12px; }
+      .public-nav-links > .primary-btn { white-space:normal; }
+    }
+    @media (max-width:760px) {
+      .public-utility-header { min-height:38px; padding:4px 12px; gap:6px; justify-content:flex-end; flex-wrap:wrap; }
+      .public-utility-header .trial-badge { flex:1 0 100%; }
+      .public-utility-header .public-link { padding:5px 6px; font-size:11px; }
+      .public-utility-header .secondary-btn,
+      .public-utility-header .primary-btn { height:32px; padding:0 10px; font-size:10px; }
       .public-hero { grid-template-columns:1fr; gap:24px; padding-top:42px; }
       .hero-art { min-height:270px; }
       .public-features,.public-pricing { grid-template-columns:1fr; }
@@ -266,6 +278,10 @@
     }
     @media (max-width:520px) {
       .public-nav { height:68px; gap:8px; }
+      .public-utility-header { gap:3px; }
+      .public-utility-header .public-link { padding:5px 4px; font-size:10px; }
+      .public-utility-header .secondary-btn,
+      .public-utility-header .primary-btn { padding:0 7px; font-size:9px; }
     }
     @media (max-width:440px) {
       .public-brand { gap:6px; font-size:16px; }
@@ -534,7 +550,7 @@
     .person span { color: var(--muted); font-size: 10px; }
     .badge { display: inline-flex; height: 24px; align-items: center; border-radius: 999px; padding: 0 9px; font-size: 10px; font-weight: 800; }
     .badge.active, .badge.paid, .badge.resolved { background: #e8f1eb; color: #47765b; }
-    .badge.pending, .badge.in-progress { background: #f5eddf; color: #96702f; }
+    .badge.pending, .badge.pending-review, .badge.partially-paid, .badge.in-progress { background: #f5eddf; color: #96702f; }
     .badge.overdue, .badge.urgent { background: #f4e7e7; color: #a64e4e; }
     .badge.expiring { background: #e9edf3; color: #58708a; }
     .property-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
@@ -629,10 +645,26 @@
     .close-btn { border: 0; background: transparent; color: var(--muted); font-size: 22px; }
     .modal-body { min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
     .field { display: grid; gap: 6px; }
+    .field[hidden] { display: none !important; }
     .field.full { grid-column: 1 / -1; }
     .field label { font-size: 11px; font-weight: 800; color: #596588; }
     .field input, .field select, .field textarea { width: 100%; height: 40px; border: 1px solid var(--line); border-radius: 7px; padding: 0 10px; outline: none; background: #fff; }
     .field textarea { height: 76px; resize: vertical; padding-top: 9px; }
+    .bank-picker { position:relative; }
+    .bank-picker-trigger { width:100%; height:40px; display:flex; align-items:center; gap:10px; padding:0 10px; border:1px solid var(--line); border-radius:7px; background:#fff; color:var(--text); text-align:left; cursor:pointer; }
+    .bank-picker-trigger:hover, .bank-picker-trigger[aria-expanded="true"] { border-color:#b8c8fa; }
+    .bank-picker-trigger-label { flex:1; }
+    .bank-picker-chevron { color:var(--muted); font-size:11px; }
+    .bank-picker-mark { position:relative; width:28px; height:28px; flex:0 0 28px; display:grid; place-items:center; overflow:hidden; border:1px solid var(--line); border-radius:7px; background:#f4f6fc; color:#53617f; font-size:9px; font-weight:850; }
+    .bank-picker-mark img { position:absolute; inset:0; width:100%; height:100%; padding:3px; object-fit:contain; background:#fff; }
+    .bank-picker-menu { position:absolute; top:calc(100% + 6px); left:0; right:0; z-index:55; padding:8px; border:1px solid var(--line); border-radius:9px; background:#fff; box-shadow:0 15px 35px rgba(16,24,79,.16); }
+    .bank-picker-menu[hidden] { display:none; }
+    .bank-picker-menu input { margin-bottom:7px; }
+    .bank-picker-options { max-height:230px; overflow-y:auto; }
+    .bank-picker-option { width:100%; min-height:42px; display:flex; align-items:center; gap:9px; padding:5px 7px; border:0; border-radius:6px; background:#fff; color:var(--text); text-align:left; cursor:pointer; font:inherit; font-size:11px; }
+    .bank-picker-option:hover, .bank-picker-option[aria-selected="true"] { background:#f1f4ff; color:var(--navy); }
+    .bank-picker-other { margin-top:8px; }
+    .bank-picker-other[hidden] { display:none; }
     .modal-footer { height: 66px; flex: 0 0 auto; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: flex-end; gap: 9px; padding: 0 20px; }
     .toast { position: fixed; right: 24px; bottom: 24px; max-width: calc(100vw - 32px); overflow-wrap: anywhere; background: var(--navy); color: #fff; border-radius: 8px; padding: 13px 16px; font-size: 12px; z-index: 70; transform: translateY(80px); opacity: 0; transition: .25s; }
     .toast.show { transform: translateY(0); opacity: 1; }
@@ -645,6 +677,7 @@
     .empty-state { padding:54px 20px; text-align:center; color:var(--muted); }
     .empty-state strong { display:block; color:var(--text); margin-bottom:6px; }
     .receipt-modal { width:min(620px,100%); max-height:92vh; max-height:92dvh; display:block; overflow-y:auto; }
+    .agreement-modal { width:min(820px,100%); }
     .receipt { margin:20px; border:1px solid var(--line); border-radius:10px; background:#fff; }
     .receipt-head { background:var(--navy); color:#fff; padding:24px; border-radius:9px 9px 0 0; display:flex; justify-content:space-between; }
     .receipt-brand { font-size:20px; font-weight:800; }
@@ -769,25 +802,32 @@
     </div>
   </div>
   <div class="public-shell" id="publicShell">
-    <header class="public-nav">
-      <a class="public-brand" href="#" style="text-decoration:none" aria-label="Clasten Homes"><span class="brand-mark"><img src="logo%202.png" alt=""></span><span class="public-brand-name" aria-hidden="true">Lasten Homes</span></a>
-      <button class="icon-btn public-mobile-menu" id="publicMenuBtn" type="button" aria-label="Open website menu" aria-expanded="false" aria-controls="publicNavLinks">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-      </button>
-      <nav class="public-nav-links" id="publicNavLinks" aria-label="Public navigation">
-        <button class="public-link" data-scroll="features">Features</button>
-        <button class="public-link" data-scroll="pricing">Pricing</button>
+    <header class="public-header">
+      <nav class="public-utility-header" aria-label="Quick links">
+        <div class="trial-badge">7-day free trial <span aria-hidden="true">·</span> No payment details required</div>
         <button class="public-link" data-scroll="faq">FAQs</button>
-        <button class="public-link" data-scroll="contact">Contact us</button>
-        <button class="public-link" data-auth="signin">Sign in</button>
         <button class="secondary-btn" id="publicSubscribeButton" type="button">Subscribe</button>
-        <button class="primary-btn" data-auth="signup">Start free trial</button>
+        <button class="primary-btn" data-auth="signup">Start a free trial</button>
       </nav>
+      <div class="public-nav">
+        <a class="public-brand" href="#" style="text-decoration:none" aria-label="Clasten Homes"><span class="brand-mark"><img src="logo%202.png" alt=""></span><span class="public-brand-name" aria-hidden="true">Lasten Homes</span></a>
+        <button class="icon-btn public-mobile-menu" id="publicMenuBtn" type="button" aria-label="Open website menu" aria-expanded="false" aria-controls="publicNavLinks">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <nav class="public-nav-links" id="publicNavLinks" aria-label="Public navigation">
+          <button class="public-link" data-scroll="features">Features</button>
+          <button class="public-link" data-scroll="pricing">See plans</button>
+          <button class="public-link" data-scroll="contact">Contact us</button>
+          <button class="public-link" data-auth="signup" data-account-type="landlord">Landlords</button>
+          <button class="public-link" data-auth="signup" data-account-type="property_agent">Property Agents</button>
+          <button class="public-link" data-auth="signup" data-account-type="real_estate_agent">Real Estate Agents</button>
+          <button class="public-link" data-auth="signin">Sign in</button>
+        </nav>
+      </div>
     </header>
     <main class="public-main">
       <section class="public-hero">
         <div>
-          <div class="trial-badge">14-day free trial <span aria-hidden="true">·</span> No payment details required</div>
           <div class="public-kicker">Property and real estate, made simpler</div>
           <h1>More clarity for your properties. More peace of mind for you.</h1>
           <p>Manage rental operations or real estate opportunities in a dedicated workspace for landlords, property agents, and real estate agents.</p>
@@ -814,7 +854,7 @@
         </div>
       </section>
       <section class="public-section" id="pricing">
-        <div class="public-section-head"><div><div class="public-kicker">Straightforward plans</div><h2>Choose a plan that fits</h2></div><p>Plan limits depend on your workspace type. Landlord and Property Agent plans cap properties and units; Real Estate Agent plans cap active listings and leads. Trial workspaces have full access for 14 days.</p></div>
+        <div class="public-section-head"><div><div class="public-kicker">Straightforward plans</div><h2>Choose a plan that fits</h2></div><p>Landlord and Property Agent plans include building limits; Real Estate Agent plans cap active listings and leads. Every new workspace starts with a 7-day free trial.</p></div>
         <div class="billing-controls">
           <div class="billing-switch" role="group" aria-label="Billing period">
             <button type="button" class="active" data-billing="monthly" aria-pressed="true">Monthly</button>
@@ -822,18 +862,18 @@
           </div>
         </div>
         <div class="public-pricing">
-          <article class="plan-card"><div class="plan-name" data-plan-name="starter">Starter</div><div class="plan-price" data-plan-price="starter">—</div><div class="plan-billing-note" data-plan-note="starter"></div><p class="plan-description">A clear starting point for independent property professionals.</p><ul class="plan-list" data-plan-features="starter"><li>Loading plan limits…</li><li>2-3 days of hands-on training</li></ul><button class="secondary-btn" data-plan="starter" disabled>Choose Starter</button></article>
-          <article class="plan-card featured"><span class="plan-popular">MOST POPULAR</span><div class="plan-name" data-plan-name="growth">Growth</div><div class="plan-price" data-plan-price="growth">—</div><div class="plan-billing-note" data-plan-note="growth"></div><p class="plan-description">For growing teams organizing more day-to-day operations.</p><ul class="plan-list" data-plan-features="growth"><li>Loading plan limits…</li><li>2-3 days of hands-on training</li></ul><button class="primary-btn" data-plan="growth" disabled>Choose Growth</button></article>
-          <article class="plan-card"><div class="plan-name" data-plan-name="portfolio">Portfolio</div><div class="plan-price" data-plan-price="portfolio">—</div><div class="plan-billing-note" data-plan-note="portfolio"></div><p class="plan-description">For established businesses coordinating a broader portfolio.</p><ul class="plan-list" data-plan-features="portfolio"><li>Loading plan limits…</li><li>2-3 days of hands-on training</li></ul><button class="secondary-btn" data-plan="portfolio" disabled>Choose Portfolio</button></article>
+          <article class="plan-card"><div class="plan-name" data-plan-name="starter">Starter</div><div class="plan-price" data-plan-price="starter">—</div><div class="plan-billing-note" data-plan-note="starter"></div><p class="plan-description">A clear starting point for independent property professionals.</p><ul class="plan-list" data-plan-features="starter"><li>Up to 3 properties (a 40-unit building counts as 1 property)</li><li>Unlimited tenants</li><li>Manual tenancy agreement templates</li><li>Rent collection via Paystack</li><li>Maintenance requests</li><li>Real-time chat with tenants</li><li>Marketplace listings</li><li>Account-specific Google Sheet workspace</li><li>2-3 days of hands-on training</li></ul><button class="secondary-btn" data-plan="starter" disabled>Choose Starter</button></article>
+          <article class="plan-card featured"><span class="plan-popular">MOST POPULAR</span><div class="plan-name" data-plan-name="growth">Growth</div><div class="plan-price" data-plan-price="growth">—</div><div class="plan-billing-note" data-plan-note="growth"></div><p class="plan-description">For growing teams organizing more day-to-day operations.</p><ul class="plan-list" data-plan-features="growth"><li>Up to 30 properties (buildings)</li><li>Everything in Starter</li><li>AI-drafted tenancy agreements</li><li>WhatsApp delivery for invoices, receipts, and rent reminders</li><li>Up to 5 property manager seats with role permissions</li><li>Per-property financial reports</li><li>Priority email support</li></ul><button class="primary-btn" data-plan="growth" disabled>Choose Growth</button></article>
+          <article class="plan-card"><div class="plan-name" data-plan-name="portfolio">Portfolio</div><div class="plan-price" data-plan-price="portfolio">—</div><div class="plan-billing-note" data-plan-note="portfolio"></div><p class="plan-description">For established businesses coordinating a broader portfolio.</p><ul class="plan-list" data-plan-features="portfolio"><li>Up to 100 properties (buildings)</li><li>Everything in Growth</li><li>Unlimited property manager seats</li><li>Bulk lease and invoice operations</li><li>Dedicated onboarding session</li><li>Phone and WhatsApp support</li></ul><button class="secondary-btn" data-plan="portfolio" disabled>Choose Portfolio</button></article>
         </div>
         <p class="public-footnote" id="planConfigStatus" aria-live="polite"></p>
       </section>
       <section class="public-section" id="faq">
         <div class="public-section-head"><div><div class="public-kicker">FAQs</div><h2>Good to know</h2></div><p>Quick answers about trials, workspaces, plans, and your data.</p></div>
         <div class="faq-list">
-          <details class="faq-item"><summary>What can I do during the 14-day free trial?</summary><p>You get full access to your selected Clasten Homes workspace during the trial without entering payment details. When the trial ends, the workspace becomes read-only until you subscribe.</p></details>
+          <details class="faq-item"><summary>What can I do during the 7-day free trial?</summary><p>You get full access to your selected Clasten Homes workspace during the trial without entering payment details. When the trial ends, the workspace becomes read-only until you subscribe.</p></details>
           <details class="faq-item"><summary>Which account types can I create?</summary><p>Choose Landlord, Property Agent, or Real Estate Agent during signup. Each is an independent account with its own portal and workspace data.</p></details>
-          <details class="faq-item"><summary>How do plan limits work?</summary><p>Landlord and Property Agent plans have property and unit limits. Real Estate Agent plans have active listing and lead limits. Your selected plan's limits are shown on the pricing cards and enforced when saving workspace changes. Trial accounts have full access for 14 days.</p></details>
+          <details class="faq-item"><summary>How do plan limits work?</summary><p>Landlord and Property Agent plans limit the number of buildings, with one property counted for a building of up to 40 units. Real Estate Agent plans have active listing and lead limits. Your selected plan's limits are shown on the pricing cards and enforced when saving workspace changes. Trial accounts have full access for 7 days.</p></details>
           <details class="faq-item"><summary>Where is my workspace data saved?</summary><p>Your workspace data is saved to your Clasten Homes account and kept separate from other accounts. You can access it whenever you sign in.</p></details>
           <details class="faq-item"><summary>How do I subscribe?</summary><p>New users can choose Subscribe on the website and pay securely through Paystack before entering their portal. Trial users can subscribe from the Subscribe page in their portal, and users whose access has expired can use that page to restore full access after payment is confirmed.</p></details>
           <details class="faq-item"><summary>Can I delete my account and its data?</summary><p>Yes. Use the delete-account action in account settings to remove your account and its saved workspace data.</p></details>
@@ -956,7 +996,7 @@
             <div class="setup-steps" id="setupSteps"></div>
           </section>
           <div class="stats">
-            <article class="stat-card"><div class="stat-head"><span class="stat-label">Monthly revenue</span><span class="stat-icon">₦</span></div><div class="stat-value" id="dashRevenue">₦0</div><div class="stat-meta">No revenue recorded</div></article>
+            <article class="stat-card"><div class="stat-head"><span class="stat-label">Collected this month</span><span class="stat-icon">₦</span></div><div class="stat-value" id="dashRevenue">₦0</div><div class="stat-meta">No revenue recorded</div></article>
             <article class="stat-card"><div class="stat-head"><span class="stat-label">Occupied units</span><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21V8l9-5 9 5v13M8 21v-7h8v7"/></svg></span></div><div class="stat-value" id="dashOccupied">0 / 0</div><div class="stat-meta">No occupancy recorded</div></article>
             <article class="stat-card"><div class="stat-head"><span class="stat-label">Active tenants</span><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M3 21v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6M17 15a5 5 0 0 1 4 4v2"/></svg></span></div><div class="stat-value" id="dashTenants">0</div><div class="stat-meta">No tenants added</div></article>
             <article class="stat-card"><div class="stat-head"><span class="stat-label">Open maintenance</span><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m14.7 6.3 3 3M13 8l-7.5 7.5a2.1 2.1 0 0 0 3 3L16 11"/></svg></span></div><div class="stat-value" id="dashMaintenance">0</div><div class="stat-meta">No maintenance requests</div></article>
@@ -981,11 +1021,11 @@
         </section>
 
         <section class="view" id="tenants">
-          <div class="card"><div class="table-toolbar"><input class="search" id="tenantSearch" placeholder="Search tenants"><select class="filter" id="tenantFilter"><option>All leases</option><option>Active</option><option>Expiring</option></select></div><div class="table-wrap"><table><thead><tr><th>Tenant</th><th>Property</th><th>Unit</th><th>Lease status</th><th>Rent</th><th>Next payment</th><th>Actions</th></tr></thead><tbody id="tenantRows"></tbody></table></div></div>
+          <div class="card"><div class="table-toolbar"><input class="search" id="tenantSearch" placeholder="Search tenants"><select class="filter" id="tenantFilter"><option>All leases</option><option>Active</option><option>Expiring</option></select></div><div class="table-wrap"><table><thead><tr><th>Tenant</th><th>Property</th><th>Unit</th><th>Lease status</th><th>Annual rent</th><th>Next payment</th><th>Actions</th></tr></thead><tbody id="tenantRows"></tbody></table></div></div>
         </section>
 
-        <section class="view" id="leases"><div class="card"><div class="table-toolbar"><input class="search" id="leaseSearch" placeholder="Search leases"><select class="filter" id="leaseFilter"><option>All statuses</option><option>Active</option><option>Expiring</option><option>Ended</option></select></div><div class="table-wrap"><table><thead><tr><th>Tenant</th><th>Property</th><th>Start date</th><th>End date</th><th>Monthly rent</th><th>Status</th><th>Actions</th></tr></thead><tbody id="leaseRows"></tbody></table></div></div></section>
-        <section class="view" id="payments"><div class="card"><div class="table-toolbar"><input class="search" id="paymentSearch" placeholder="Search payments"><select class="filter" id="paymentFilter"><option>All statuses</option><option>Paid</option><option>Pending</option><option>Overdue</option></select></div><div class="table-wrap"><table><thead><tr><th>Tenant</th><th>Property</th><th>Due date</th><th>Amount</th><th>Method</th><th>Status</th><th>Actions</th></tr></thead><tbody id="paymentRows"></tbody></table></div></div></section>
+        <section class="view" id="leases"><div class="card"><div class="table-toolbar"><input class="search" id="leaseSearch" placeholder="Search leases"><select class="filter" id="leaseFilter"><option>All statuses</option><option>Active</option><option>Expiring</option><option>Ended</option></select><button class="secondary-btn" id="createAgreementButton" type="button">Create agreement</button></div><div class="table-wrap"><table><thead><tr><th>Tenant</th><th>Property</th><th>Start date</th><th>End date</th><th>Annual rent</th><th>Status</th><th>Actions</th></tr></thead><tbody id="leaseRows"></tbody></table></div></div></section>
+        <section class="view" id="payments"><div class="card" id="bankTransferReviewsPanel" hidden style="margin-bottom:16px"><div class="card-head"><h2>Bank transfer receipts to review</h2></div><div id="bankTransferReviewList"></div></div><div class="card"><div class="table-toolbar"><input class="search" id="paymentSearch" placeholder="Search payments"><select class="filter" id="paymentFilter"><option>All statuses</option><option>Paid</option><option>Partially paid</option><option>Pending review</option><option>Pending</option><option>Scheduled</option><option>Overdue</option></select></div><div class="table-wrap"><table><thead><tr><th>Tenant</th><th>Property</th><th>Due date</th><th>Amount</th><th>Method</th><th>Status</th><th>Actions</th></tr></thead><tbody id="paymentRows"></tbody></table></div></div></section>
         <section class="view" id="maintenance"><div class="card"><div class="table-toolbar"><input class="search" id="maintenanceSearch" placeholder="Search requests"><select class="filter" id="maintenanceFilter"><option>All priorities</option><option>Urgent</option><option>Normal</option></select></div><div class="table-wrap"><table><thead><tr><th>Request</th><th>Property</th><th>Tenant</th><th>Priority</th><th>Status</th><th>Submitted</th><th>Actions</th></tr></thead><tbody id="maintenanceRows"></tbody></table></div></div></section>
         <section class="view" id="documents"><div class="card"><div class="table-toolbar"><input class="search" id="documentSearch" placeholder="Search documents"><button class="secondary-btn">Import document</button></div><div class="table-wrap"><table><thead><tr><th>Document</th><th>Related to</th><th>Uploaded by</th><th>Date</th><th>Size</th><th>Actions</th></tr></thead><tbody id="documentRows"></tbody></table></div></div></section>
         <section class="view" id="reports"><div class="stats"><article class="stat-card"><div class="stat-head"><span class="stat-label">Collected this year</span><span class="stat-icon">₦</span></div><div class="stat-value" id="reportCollected">₦0</div><div class="stat-meta">Collection summary</div></article><article class="stat-card"><div class="stat-head"><span class="stat-label">Outstanding</span><span class="stat-icon">₦</span></div><div class="stat-value" id="reportOutstanding">₦0</div><div class="stat-meta">Pending and overdue</div></article><article class="stat-card"><div class="stat-head"><span class="stat-label">Operating expenses</span><span class="stat-icon">₦</span></div><div class="stat-value">₦0</div><div class="stat-meta">No expenses recorded</div></article><article class="stat-card"><div class="stat-head"><span class="stat-label">Net operating income</span><span class="stat-icon">₦</span></div><div class="stat-value" id="reportNOI">₦0</div><div class="stat-meta">Revenue summary</div></article></div><div class="card"><div class="card-head"><h2>Portfolio summary</h2><button class="secondary-btn" id="exportReport">Export report</button></div><div class="table-wrap"><table><thead><tr><th>Property</th><th>Units</th><th>Occupancy</th><th>Revenue</th><th>Expenses</th><th>NOI</th></tr></thead><tbody id="reportRows"></tbody></table></div></div></section>
@@ -1000,7 +1040,7 @@
               <div class="tenant-notifications" id="tenantMaintenanceNotifications" hidden role="status" aria-live="polite"></div>
               <p class="tenant-refresh-status" id="tenantPortalRefreshStatus" role="status" aria-live="polite"></p>
               <nav class="portal-tabs" aria-label="Tenant portal sections"><button class="portal-tab active" data-portal-tab="portalHome">Overview</button><button class="portal-tab" data-portal-tab="portalPayments">Payments</button><button class="portal-tab" data-portal-tab="portalDocuments">Documents</button><button class="portal-tab" data-portal-tab="portalMaintenance">Maintenance</button><button class="portal-tab" data-portal-tab="portalProfile">Profile</button></nav>
-              <section class="portal-panel active" id="portalHome"><div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))"><article class="stat-card"><div class="stat-label">Monthly rent</div><div class="stat-value" id="portalRent">₦0</div></article><article class="stat-card"><div class="stat-label">Outstanding payments</div><div class="stat-value" id="portalBalance">₦0</div></article><article class="stat-card"><div class="stat-label">Lease status</div><div class="stat-value" id="portalLeaseStatus" style="font-size:18px">—</div></article></div><div class="card" style="padding:18px"><h2 style="font-size:14px;margin:0 0 12px">Your rental at a glance</h2><div class="activity-copy"><strong id="portalUnitLabel">Unit details</strong><span id="portalNextPayment">Next payment date not set</span></div></div></section>
+              <section class="portal-panel active" id="portalHome"><div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))"><article class="stat-card"><div class="stat-label">Annual rent</div><div class="stat-value" id="portalRent">₦0</div></article><article class="stat-card"><div class="stat-label">Outstanding payments</div><div class="stat-value" id="portalBalance">₦0</div></article><article class="stat-card"><div class="stat-label">Lease status</div><div class="stat-value" id="portalLeaseStatus" style="font-size:18px">—</div></article></div><div class="card" id="tenantRentPaymentCard" style="padding:18px;margin:16px 0"><h2 style="font-size:14px;margin:0 0 8px">Rent payment</h2><p id="tenantRentPaymentMessage" role="status" aria-live="polite" style="margin:0 0 12px;color:var(--muted);font-size:12px"></p><button class="primary-btn" id="tenantProfilePayRent" type="button">Pay rent</button><div id="tenantBankTransferPanel" hidden style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)"><h3 style="font-size:13px;margin:0 0 8px">Pay by bank transfer</h3><p style="font-size:11px;color:var(--muted);margin:0 0 10px">Transfer to the landlord’s account, then submit your receipt. Your landlord must review and approve it before the payment is verified.</p><div id="tenantBankTransferDetails" class="checkout-summary"></div><div id="tenantTransferReviewHistory" aria-live="polite" style="margin-top:10px"></div><form id="tenantBankTransferForm" class="portal-form" style="padding:14px 0 0"><div class="field"><label for="tenantTransferAmount">Amount transferred (₦)</label><input id="tenantTransferAmount" type="number" min="0.01" step="0.01" required></div><div class="field"><label for="tenantTransferDate">Transfer date</label><input id="tenantTransferDate" type="date" required></div><div class="field"><label for="tenantTransferReference">Bank reference (optional)</label><input id="tenantTransferReference" type="text" maxlength="120"></div><div class="field"><label for="tenantTransferReceipt">Receipt (JPEG, PNG, or PDF; max 5 MB)</label><input id="tenantTransferReceipt" type="file" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf" required></div><button class="primary-btn" type="submit">Submit receipt for review</button></form></div></div><div class="card" style="padding:18px"><h2 style="font-size:14px;margin:0 0 12px">Your rental at a glance</h2><div class="activity-copy"><strong id="portalUnitLabel">Unit details</strong><span id="portalNextPayment">Next payment date not set</span></div></div></section>
               <section class="portal-panel" id="portalPayments"><div class="card-head" style="padding-left:0"><h2>Payment history</h2></div><div class="portal-table"><table><thead><tr><th>Date</th><th>Property</th><th>Method</th><th>Amount</th><th>Status</th><th>Record</th></tr></thead><tbody id="tenantPaymentRows"></tbody></table></div></section>
               <section class="portal-panel" id="portalDocuments"><div class="card-head" style="padding-left:0"><h2>Your documents</h2></div><div id="tenantDocumentList"></div></section>
               <section class="portal-panel" id="portalMaintenance"><div class="card-head" style="padding-left:0"><h2>Maintenance requests</h2></div><div id="tenantMaintenanceList"></div><form class="portal-form" id="tenantMaintenanceForm"><h3 style="margin:0 0 14px;font-size:13px">Submit a request</h3><div class="field"><label for="tenantIssue">What needs attention?</label><input id="tenantIssue" required placeholder="e.g. Kitchen tap is leaking"></div><div class="field"><label for="tenantIssueDetails">Details</label><textarea id="tenantIssueDetails" placeholder="Share helpful details for the property manager"></textarea></div><div class="portal-action-row"><button class="primary-btn" type="submit">Send request</button></div></form></section>
@@ -1045,7 +1085,7 @@
           <p class="public-footnote" id="portalSubscriptionNote">Payments are securely processed by Paystack. Full portal access returns after your payment is confirmed.</p>
         </section>
         <section class="view" id="settings">
-          <div class="card"><div class="card-head"><h2>Account settings</h2></div><div class="modal-body" style="grid-template-columns:1fr 1fr"><div class="field"><label>Business name</label><input id="settingsBusiness" value="Morgan Property Group"></div><div class="field"><label>Owner name</label><input id="settingsOwner" value="Alex Morgan"></div><div class="field"><label>Email</label><input id="settingsEmail" value="alex@morganproperties.com"></div><div class="field"><label>Phone</label><input id="settingsPhone" value="+234 800 000 0000"></div><div class="field full"><label>Address</label><input id="settingsAddress" value="Lagos, Nigeria"></div><div class="field full"><label>Deletion authorization password</label><input id="deletePasswordSetting" type="password" value="" placeholder="Set password (default: admin)"></div></div><div class="modal-footer"><button class="primary-btn" id="saveSettings" type="button">Save changes</button></div></div>
+          <div class="card"><div class="card-head"><h2>Account settings</h2></div><div class="modal-body" style="grid-template-columns:1fr 1fr"><div class="field"><label>Business name</label><input id="settingsBusiness" value="Morgan Property Group"></div><div class="field"><label>Owner name</label><input id="settingsOwner" value="Alex Morgan"></div><div class="field"><label>Email</label><input id="settingsEmail" value="alex@morganproperties.com"></div><div class="field"><label>Phone</label><input id="settingsPhone" value="+234 800 000 0000"></div><div class="field full"><label>Address</label><input id="settingsAddress" value="Lagos, Nigeria"></div><div class="field full" id="landlordBankTransferSettings" hidden><h3 style="font-size:13px;margin:0 0 10px">Tenant bank transfer details</h3><div class="grid-2"><div class="field"><label id="settingsBankNameLabel">Bank name</label><div class="bank-picker" id="settingsBankPicker"><button class="bank-picker-trigger" id="settingsBankPickerButton" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="settingsBankMenu"><span class="bank-picker-mark"><span id="settingsBankMonogram">BK</span><img id="settingsBankLogo" alt="" hidden></span><span class="bank-picker-trigger-label" id="settingsBankPickerLabel">Select a bank</span><span class="bank-picker-chevron" aria-hidden="true">▾</span></button><div class="bank-picker-menu" id="settingsBankMenu" hidden><input id="settingsBankSearch" type="search" autocomplete="off" placeholder="Search banks" aria-label="Search banks"><div class="bank-picker-options" id="settingsBankOptions" role="listbox" aria-labelledby="settingsBankNameLabel"></div></div><select id="settingsBankName" hidden aria-hidden="true" tabindex="-1"></select><div class="bank-picker-other" id="settingsBankOtherField" hidden><label for="settingsBankOther">Enter bank name</label><input id="settingsBankOther" type="text" autocomplete="off" maxlength="80" placeholder="Bank name"></div></div><div class="field"><label for="settingsBankAccountName">Account name</label><input id="settingsBankAccountName" autocomplete="off"></div><div class="field full"><label for="settingsBankAccountNumber">Account number</label><input id="settingsBankAccountNumber" type="text" inputmode="numeric" autocomplete="off" maxlength="40"></div></div><small style="color:var(--muted);font-size:10px">These details are shown to tenants in your tenant portal. Receipts remain pending until you review and approve them.</small></div><div class="field full" id="paystackSecretField" hidden><label for="settingsPaystackSecret">Paystack secret key</label><input id="settingsPaystackSecret" type="password" autocomplete="new-password" spellcheck="false" placeholder="sk_test_… or sk_live_…"><small style="color:var(--muted);font-size:10px">Your key is verified with Paystack and stored on the server. Tenant rent payments go directly to your Paystack account.</small><p id="paystackSecretStatus" role="status" aria-live="polite" style="margin:8px 0;color:var(--muted);font-size:11px">Paystack connection status has not been checked.</p><button class="secondary-btn" id="verifyPaystackSecret" type="button">Verify and activate key</button><div class="field" style="margin-top:14px"><label for="paystackWebhookUrl">Paystack webhook URL</label><input id="paystackWebhookUrl" type="url" readonly placeholder="Load the URL after connecting Paystack"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary-btn" id="loadPaystackWebhookUrl" type="button">Load webhook URL</button><button class="secondary-btn" id="copyPaystackWebhookUrl" type="button" hidden>Copy URL</button></div><small style="color:var(--muted);font-size:10px">Add this URL in your Paystack Dashboard under Settings → API Keys & Webhooks → Webhook URL. Keep the URL private. Paystack confirmation is also verified server-side.</small><p id="paystackWebhookStatus" role="status" aria-live="polite" style="margin:4px 0;color:var(--muted);font-size:11px"></p></div></div><div class="field full"><label>Deletion authorization password</label><input id="deletePasswordSetting" type="password" value="" placeholder="Set password (default: admin)"></div></div><div class="modal-footer"><button class="primary-btn" id="saveSettings" type="button">Save changes</button></div></div>
           <div class="card" style="margin-top:16px;border:1px solid #e5baba"><div class="card-head"><h2>Delete account</h2></div><div style="padding:0 18px 18px"><p style="margin:0 0 14px;color:var(--muted);font-size:12px;line-height:1.6">Delete your account and its Clasten Homes data, including its property spreadsheet. This action cannot be undone from Clasten Homes.</p><button class="primary-btn" id="deleteAccountButton" type="button" style="background:var(--red)">Delete account and data</button></div></div>
         </section>
       </div>
@@ -1083,6 +1123,33 @@
   <div class="modal-backdrop" id="receiptBackdrop">
     <div class="modal receipt-modal" id="printReceipt"></div>
   </div>
+  <div class="modal-backdrop" id="agreementBackdrop">
+    <div class="modal agreement-modal">
+      <div class="modal-head"><h2>Tenancy agreement template</h2><button class="close-btn" id="closeAgreement" type="button" aria-label="Close">×</button></div>
+      <div class="modal-body" style="display:block">
+        <div class="field"><label for="agreementLease">Lease</label><select id="agreementLease"></select></div>
+        <div class="field"><label for="agreementTemplate">Template</label><select id="agreementTemplate"><option value="new">Residential tenancy agreement</option><option value="renewal">Tenancy renewal agreement</option></select></div>
+        <div class="field"><label for="agreementDeposit">Security deposit (optional)</label><input id="agreementDeposit" type="number" min="0" step="0.01" placeholder="Enter amount or leave blank"></div>
+        <div class="field"><label for="agreementText">Editable agreement</label><textarea id="agreementText" rows="18" style="min-height:360px;line-height:1.6"></textarea></div>
+        <p style="font-size:10px;color:var(--muted);line-height:1.5">This editable template is for convenience and is not legal advice. Review and adapt it to your local requirements before signing.</p>
+      </div>
+      <div class="modal-footer"><button class="secondary-btn" id="cancelAgreement" type="button">Close</button><button class="secondary-btn" id="printAgreement" type="button">Print</button><button class="primary-btn" id="downloadAgreement" type="button">Download template</button></div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="tenantPaymentMethodBackdrop">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="tenantPaymentMethodTitle">
+      <header class="modal-head"><h2 id="tenantPaymentMethodTitle">Choose payment method</h2><button class="close-btn" id="closeTenantPaymentMethod" type="button" aria-label="Close">×</button></header>
+      <div class="modal-body" style="display:block">
+        <p style="margin:0 0 14px;color:var(--muted);font-size:12px">Choose how you would like to pay your rent.</p>
+        <div class="portal-action-row" style="flex-wrap:wrap;gap:10px">
+          <button class="primary-btn" id="tenantPaystackMethod" type="button">Pay with Paystack</button>
+          <button class="secondary-btn" id="tenantBankTransferMethod" type="button">Pay by bank transfer</button>
+        </div>
+        <p id="tenantPaymentMethodStatus" role="status" style="margin:12px 0 0;color:var(--muted);font-size:11px"></p>
+      </div>
+      <footer class="modal-footer"><button class="secondary-btn" id="cancelTenantPaymentMethod" type="button">Cancel</button></footer>
+    </section>
+  </div>
   <div class="toast" id="toast">Settings saved.</div>
 
   <script>
@@ -1093,6 +1160,7 @@
     let tenantAccessToken = tenantTokenFromUrl ||
       sessionStorage.getItem(TENANT_PORTAL_SESSION_KEY) || "";
     let tenantPortalAccess = null;
+    let tenantPaymentMethodRequest = null;
     if (tenantTokenFromUrl) {
       sessionStorage.setItem(TENANT_PORTAL_SESSION_KEY,tenantTokenFromUrl);
       history.replaceState(null,"",location.pathname + location.hash);
@@ -1123,10 +1191,16 @@
       document.getElementById("pageSubtitle").hidden = workspaceReadOnly;
       document.getElementById("subscribeBtn").hidden = !shouldShowSubscribe(activeAccount);
       document.getElementById("subscriptionNavBtn").hidden = !shouldShowSubscribe(activeAccount);
-      ["settingsBusiness","settingsOwner","settingsEmail","settingsPhone","settingsAddress","deletePasswordSetting","saveSettings"].forEach(id => {
+      document.getElementById("createAgreementButton").hidden =
+        !["landlord","property_agent"].includes(activeAccount?.accountType);
+      document.getElementById("createAgreementButton").disabled = workspaceReadOnly;
+      ["settingsBusiness","settingsOwner","settingsEmail","settingsPhone","settingsAddress","settingsBankName","settingsBankPickerButton","settingsBankSearch","settingsBankOther","settingsBankAccountName","settingsBankAccountNumber","settingsPaystackSecret","verifyPaystackSecret","loadPaystackWebhookUrl","copyPaystackWebhookUrl","deletePasswordSetting","saveSettings"].forEach(id => {
         const element = document.getElementById(id);
         if (element) element.disabled = workspaceReadOnly;
       });
+      setBankPickerOpen(false);
+      document.querySelectorAll("#settingsBankOptions .bank-picker-option")
+        .forEach(option => { option.disabled = workspaceReadOnly; });
       document.querySelectorAll("#tenantProfileForm input, #tenantProfileForm button, #tenantMaintenanceForm input, #tenantMaintenanceForm textarea, #tenantMaintenanceForm button")
         .forEach(element => { element.disabled = workspaceReadOnly; });
       renderPortalSubscription();
@@ -1171,6 +1245,9 @@
     let maintenanceNotificationTimer = null;
     let maintenanceNotificationInFlight = false;
     let maintenanceNotificationError = "";
+    let landlordPaymentRefreshTimer = null;
+    let landlordPaymentRefreshInFlight = false;
+    let landlordPaymentRefreshErrorNotified = false;
     let tenantPortalRefreshTimer = null;
     let tenantPortalRefreshInFlight = false;
     const PORTAL_REFRESH_INTERVAL_MS = 30000;
@@ -1178,6 +1255,7 @@
     let tenants = [];
     let leases = [];
     let payments = [];
+    let rentTransferReviews = [];
     let maintenance = [];
     let documents = [];
     let agentClients = [];
@@ -1209,10 +1287,13 @@
       ]}
     };
     let currentTenantEmail = null;
-    const accountSettings = {business:activeAccount?.business || "My Property Group",owner:activeAccount?.owner || "Landlord",email:activeAccount?.email || "",phone:"",address:""};
-    ["Business","Owner","Email","Phone","Address"].forEach((key,i) => {
+    const accountSettings = {business:activeAccount?.business || "My Property Group",owner:activeAccount?.owner || "Landlord",email:activeAccount?.email || "",phone:"",address:"",bankName:"",bankAccountName:"",bankAccountNumber:""};
+    document.getElementById("paystackSecretField").hidden = activeAccount?.accountType !== "landlord";
+    document.getElementById("landlordBankTransferSettings").hidden = activeAccount?.accountType !== "landlord";
+    ["Business","Owner","Email","Phone","Address","BankName","BankAccountName","BankAccountNumber"].forEach((key,i) => {
       const field = document.getElementById("settings" + key);
-      if (field) field.value = accountSettings[key.toLowerCase()] || "";
+      const settingKey = key.charAt(0).toLowerCase() + key.slice(1);
+      if (field) field.value = accountSettings[settingKey] || "";
     });
     document.getElementById("profileOwner").textContent = accountSettings.owner || "Administrator";
     const saveData = () => {
@@ -1253,14 +1334,162 @@
       const label = String(value || "—");
       return `<span class="badge ${escapeHtml(label.toLowerCase().replace(" ","-"))}">${escapeHtml(label)}</span>`;
     };
+    const nigerianBanks = [
+      {name:"Access Bank",domain:"accessbankplc.com",monogram:"AB"},
+      {name:"Citibank Nigeria",domain:"citibank.com",monogram:"C"},
+      {name:"Ecobank Nigeria",domain:"ecobank.com",monogram:"E"},
+      {name:"Fidelity Bank",domain:"fidelitybank.ng",monogram:"FB"},
+      {name:"First Bank of Nigeria",domain:"firstbanknigeria.com",monogram:"FBN"},
+      {name:"First City Monument Bank (FCMB)",domain:"fcmb.com",monogram:"FC"},
+      {name:"Globus Bank",domain:"globusbank.com",monogram:"G"},
+      {name:"Guaranty Trust Bank (GTBank)",domain:"gtbank.com",monogram:"GT"},
+      {name:"Jaiz Bank",domain:"jaizbankplc.com",monogram:"J"},
+      {name:"Keystone Bank",domain:"keystonebankng.com",monogram:"K"},
+      {name:"Lotus Bank",domain:"lotusbank.com.ng",monogram:"L"},
+      {name:"Moniepoint Microfinance Bank",domain:"moniepoint.com",monogram:"M"},
+      {name:"Optimus Bank",domain:"optimusbank.com",monogram:"O"},
+      {name:"OPay",domain:"opayweb.com",monogram:"OP"},
+      {name:"PalmPay",domain:"palmpay.com",monogram:"P"},
+      {name:"Parallex Bank",domain:"parallexbank.com",monogram:"PB"},
+      {name:"Polaris Bank",domain:"polarisbanklimited.com",monogram:"P"},
+      {name:"Premium Trust Bank",domain:"premiumtrustbank.com",monogram:"PT"},
+      {name:"Providus Bank",domain:"providusbank.com",monogram:"PB"},
+      {name:"Stanbic IBTC Bank",domain:"stanbicibtcbank.com",monogram:"SI"},
+      {name:"Standard Chartered Bank Nigeria",domain:"sc.com",monogram:"SC"},
+      {name:"Sterling Bank",domain:"sterling.ng",monogram:"S"},
+      {name:"SunTrust Bank Nigeria",domain:"suntrustng.com",monogram:"ST"},
+      {name:"Union Bank of Nigeria",domain:"unionbankng.com",monogram:"UB"},
+      {name:"United Bank for Africa (UBA)",domain:"ubagroup.com",monogram:"UBA"},
+      {name:"Unity Bank",domain:"unitybankng.com",monogram:"U"},
+      {name:"VFD Microfinance Bank",domain:"vfdbank.ng",monogram:"VFD"},
+      {name:"Wema Bank",domain:"wemabank.com",monogram:"W"},
+      {name:"Zenith Bank",domain:"zenithbank.com",monogram:"Z"}
+    ];
+    function bankFaviconUrl(bank) {
+      return bank.domain
+        ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(bank.domain)}&sz=64`
+        : "";
+    }
+    function setBankPickerLogo(image,monogram,bank) {
+      monogram.textContent = bank?.monogram || "BK";
+      image.hidden = true;
+      image.removeAttribute("src");
+      if (!bank?.domain) return;
+      image.onload = () => { image.hidden = false; monogram.hidden = true; };
+      image.onerror = () => { image.hidden = true; monogram.hidden = false; };
+      image.src = bankFaviconUrl(bank);
+    }
+    function renderSettingsBankOptions(filter="") {
+      const select = document.getElementById("settingsBankName");
+      const list = document.getElementById("settingsBankOptions");
+      const query = String(filter || "").trim().toLowerCase();
+      const matches = nigerianBanks.filter(bank => bank.name.toLowerCase().includes(query));
+      list.innerHTML = matches.map(bank =>
+        `<button class="bank-picker-option" type="button" role="option" aria-selected="${select.value === bank.name}" data-bank-choice="${escapeHtml(bank.name)}"><span class="bank-picker-mark"><span>${escapeHtml(bank.monogram)}</span><img src="${escapeHtml(bankFaviconUrl(bank))}" alt="" loading="lazy" referrerpolicy="no-referrer"></span><span>${escapeHtml(bank.name)}</span></button>`
+      ).join("") + `<button class="bank-picker-option" type="button" role="option" aria-selected="${select.value === "__other__"}" data-bank-choice="__other__"><span class="bank-picker-mark"><span>OT</span></span><span>Other / not listed</span></button>`;
+      list.querySelectorAll(".bank-picker-option img").forEach(image => {
+        image.addEventListener("error",() => { image.hidden = true; },{once:true});
+      });
+    }
+    function setBankPickerOpen(open) {
+      const menu = document.getElementById("settingsBankMenu");
+      const button = document.getElementById("settingsBankPickerButton");
+      menu.hidden = !open;
+      button.setAttribute("aria-expanded",String(open));
+      if (open) {
+        const search = document.getElementById("settingsBankSearch");
+        search.value = "";
+        renderSettingsBankOptions();
+        search.focus();
+      }
+    }
+    function syncBankPickerFromSettings() {
+      const select = document.getElementById("settingsBankName");
+      const otherField = document.getElementById("settingsBankOtherField");
+      const otherInput = document.getElementById("settingsBankOther");
+      const value = String(accountSettings.bankName || "");
+      const bank = nigerianBanks.find(item => item.name.toLowerCase() === value.trim().toLowerCase());
+      select.value = bank ? bank.name : value ? "__other__" : "";
+      otherInput.value = bank || !value ? "" : value;
+      otherField.hidden = select.value !== "__other__";
+      const selected = bank || (select.value === "__other__"
+        ? {monogram:otherInput.value.trim().slice(0,3).toUpperCase() || "OT"}
+        : null);
+      document.getElementById("settingsBankPickerLabel").textContent =
+        selected ? bank?.name || otherInput.value : "Select a bank";
+      setBankPickerLogo(
+        document.getElementById("settingsBankLogo"),
+        document.getElementById("settingsBankMonogram"),
+        selected
+      );
+      renderSettingsBankOptions(document.getElementById("settingsBankSearch").value);
+    }
+    function initializeBankPicker() {
+      const select = document.getElementById("settingsBankName");
+      select.replaceChildren(new Option("Select a bank",""));
+      nigerianBanks.forEach(bank => select.add(new Option(bank.name,bank.name)));
+      select.add(new Option("Other / not listed","__other__"));
+      document.getElementById("settingsBankPickerButton").addEventListener("click",() => {
+        setBankPickerOpen(document.getElementById("settingsBankMenu").hidden);
+      });
+      document.getElementById("settingsBankOptions").addEventListener("click",event => {
+        const option = event.target.closest("[data-bank-choice]");
+        if (!option) return;
+        select.value = option.dataset.bankChoice;
+        const other = select.value === "__other__";
+        document.getElementById("settingsBankOtherField").hidden = !other;
+        const selectedBank = nigerianBanks.find(bank => bank.name === select.value);
+        const otherValue = document.getElementById("settingsBankOther");
+        if (other) {
+          otherValue.value = "";
+          document.getElementById("settingsBankPickerLabel").textContent = "Enter bank name";
+          otherValue.focus();
+        } else {
+          document.getElementById("settingsBankPickerLabel").textContent = selectedBank.name;
+        }
+        setBankPickerLogo(
+          document.getElementById("settingsBankLogo"),
+          document.getElementById("settingsBankMonogram"),
+          selectedBank || (other ? {monogram:"OT"} : null)
+        );
+        renderSettingsBankOptions(document.getElementById("settingsBankSearch").value);
+        setBankPickerOpen(false);
+      });
+      document.getElementById("settingsBankSearch").addEventListener("input",event => {
+        renderSettingsBankOptions(event.currentTarget.value);
+      });
+      document.getElementById("settingsBankSearch").addEventListener("keydown",event => {
+        if (event.key === "Escape") {
+          setBankPickerOpen(false);
+          document.getElementById("settingsBankPickerButton").focus();
+        }
+      });
+      document.getElementById("settingsBankOther").addEventListener("input",event => {
+        const value = event.currentTarget.value.trim();
+        document.getElementById("settingsBankPickerLabel").textContent = value || "Enter bank name";
+        document.getElementById("settingsBankMonogram").textContent =
+          value ? value.slice(0,3).toUpperCase() : "OT";
+      });
+      document.addEventListener("click",event => {
+        const picker = document.getElementById("settingsBankPicker");
+        if (!picker.contains(event.target)) setBankPickerOpen(false);
+      });
+      syncBankPickerFromSettings();
+    }
+    initializeBankPicker();
     // Paste the deployed Apps Script /exec URL here after deployment.
     const GOOGLE_SHEETS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzoG0tCd0XsIi6xO7Tv4PyUquy_Y3mtVx7zQgOVsRbaFGXzO7x-Ae4CSkTq745NctuNNA/exec";
     const GOOGLE_OAUTH_CLIENT_ID = "983238105938-e300tikb2smegq24cfr61obi11oehss3.apps.googleusercontent.com";
     const MAX_DOCUMENT_UPLOAD_BYTES = 5 * 1024 * 1024;
     const subscriptionPlans = {
-      starter:{name:"Starter",price:null,yearlyPrice:null,limits:null},
-      growth:{name:"Growth",price:null,yearlyPrice:null,limits:null},
-      portfolio:{name:"Portfolio",price:null,yearlyPrice:null,limits:null}
+      starter:{name:"Starter",price:null,yearlyPrice:null,monthlyOriginalPrice:null,yearlyOriginalPrice:null,monthlyDiscountPercent:0,yearlyDiscountPercent:0,limits:null},
+      growth:{name:"Growth",price:null,yearlyPrice:null,monthlyOriginalPrice:null,yearlyOriginalPrice:null,monthlyDiscountPercent:0,yearlyDiscountPercent:0,limits:null},
+      portfolio:{name:"Portfolio",price:null,yearlyPrice:null,monthlyOriginalPrice:null,yearlyOriginalPrice:null,monthlyDiscountPercent:0,yearlyDiscountPercent:0,limits:null}
+    };
+    const PLAN_PROPERTY_LIMITS = {
+      starter:{properties:3,units:120},
+      growth:{properties:30,units:null},
+      portfolio:{properties:100,units:null}
     };
     const subscriptionRole = account => account?.subscription?.status === "trial"
       ? "Free trial"
@@ -1315,23 +1544,86 @@
     function formatPlanLimit(limit) {
       return limit === null ? "Unlimited" : Number(limit).toLocaleString("en-NG");
     }
+    function planPriceDetails(plan,interval) {
+      const yearly = interval === "yearly";
+      return {
+        price:Number(yearly ? plan.yearlyPrice : plan.price) || 0,
+        originalPrice:Number(yearly ? plan.yearlyOriginalPrice : plan.monthlyOriginalPrice) || 0,
+        discountPercent:Number(yearly ? plan.yearlyDiscountPercent : plan.monthlyDiscountPercent) || 0,
+        period:yearly ? "year" : "month"
+      };
+    }
+    function formatDiscountPercent(value) {
+      return Number(value).toLocaleString("en-NG",{maximumFractionDigits:2});
+    }
+    function planPriceMarkup(plan,interval) {
+      const details = planPriceDetails(plan,interval);
+      const originalPrice = details.discountPercent > 0
+        ? `<del>${formatNaira(details.originalPrice)}</del> `
+        : "";
+      return `${originalPrice}${formatNaira(details.price)}<small> / ${details.period}</small>`;
+    }
+    function planBillingNote(plan,interval,defaultNote) {
+      const discountPercent = planPriceDetails(plan,interval).discountPercent;
+      return discountPercent > 0
+        ? `${formatDiscountPercent(discountPercent)}% off · ${defaultNote}`
+        : defaultNote;
+    }
+    function planCheckoutPriceMarkup(plan,interval) {
+      const details = planPriceDetails(plan,interval);
+      const originalPrice = details.discountPercent > 0
+        ? `<del>${formatNaira(details.originalPrice)}</del> `
+        : "";
+      const discount = details.discountPercent > 0
+        ? ` · ${formatDiscountPercent(details.discountPercent)}% off`
+        : "";
+      return `${originalPrice}<strong>${formatNaira(details.price)}</strong> / ${details.period}${discount} · Paystack`;
+    }
     function renderPlanFeatures() {
       Object.keys(subscriptionPlans).forEach(key => {
         const list = document.querySelector(`[data-plan-features="${key}"]`);
         if (!list) return;
         const limits = subscriptionPlans[key].limits;
         if (!limits) return;
-        const landlord = limits.landlord;
-        const propertyAgent = limits.property_agent;
         const realEstate = limits.real_estate_agent;
-        const items = [
-          `Landlord: ${formatPlanLimit(landlord.properties)} properties and ${formatPlanLimit(landlord.units)} units`,
-          `Property Agent: ${formatPlanLimit(propertyAgent.properties)} properties and ${formatPlanLimit(propertyAgent.units)} units`,
-          `Real Estate Agent: ${formatPlanLimit(realEstate.listings)} active listings and ${formatPlanLimit(realEstate.leads)} leads`,
-          "Account-specific Google Sheet workspace",
-          "2-3 days of hands-on training",
-          "14-day trial with full access; no payment details to start"
-        ];
+        const propertyLimit = PLAN_PROPERTY_LIMITS[key].properties;
+        const propertyFeature = key === "starter"
+          ? `Up to ${propertyLimit} properties (a 40-unit building counts as 1 property)`
+          : `Up to ${propertyLimit} properties (buildings)`;
+        const itemsByPlan = {
+          starter: [
+            propertyFeature,
+            `Real Estate Agents: ${formatPlanLimit(realEstate.listings)} active listings and ${formatPlanLimit(realEstate.leads)} leads`,
+            "Unlimited tenants",
+            "Manual tenancy agreement templates",
+            "Rent collection via Paystack",
+            "Maintenance requests",
+            "Real-time chat with tenants",
+            "Marketplace listings",
+            "Account-specific Google Sheet workspace",
+            "2-3 days of hands-on training"
+          ],
+          growth: [
+            propertyFeature,
+            `Real Estate Agents: ${formatPlanLimit(realEstate.listings)} active listings and ${formatPlanLimit(realEstate.leads)} leads`,
+            "Everything in Starter",
+            "AI-drafted tenancy agreements",
+            "WhatsApp delivery for invoices, receipts, and rent reminders",
+            "Up to 5 property manager seats with role permissions",
+            "Per-property financial reports",
+            "Priority email support"
+          ],
+          portfolio: [
+            propertyFeature,
+            `Real Estate Agents: ${formatPlanLimit(realEstate.listings)} active listings and ${formatPlanLimit(realEstate.leads)} leads`,
+            "Everything in Growth",
+            "Unlimited property manager seats",
+            "Bulk lease and invoice operations",
+            "Dedicated onboarding session",
+            "Phone and WhatsApp support"
+          ]
+        };
+        const items = itemsByPlan[key];
         list.replaceChildren();
         items.forEach(text => {
           const item = document.createElement("li");
@@ -1357,13 +1649,11 @@
         if (!planConfigReady) {
           price.textContent = "—";
           note.textContent = "";
-        } else if (billingInterval === "yearly") {
-          const annualPrice = plan.yearlyPrice;
-          price.innerHTML = `${formatNaira(annualPrice)}<small> / year</small>`;
-          note.textContent = "Billed yearly";
         } else {
-          price.innerHTML = `${formatNaira(plan.price)}<small> / month</small>`;
-          note.textContent = "Billed monthly";
+          price.innerHTML = planPriceMarkup(plan,billingInterval);
+          note.textContent = planBillingNote(
+            plan,billingInterval,billingInterval === "yearly" ? "Billed yearly" : "Billed monthly"
+          );
         }
       });
       renderPlanFeatures();
@@ -1438,9 +1728,12 @@
         const currentInterval = activeAccount.subscription?.billingInterval === "yearly" ? "yearly" : "monthly";
         const interval = isCurrentPlan ? currentInterval : billingInterval;
         const savedAmount = Number(activeAccount.subscription?.amount || 0);
-        const amount = isCurrentPlan && Number.isFinite(savedAmount) && savedAmount > 0
-          ? savedAmount
-          : interval === "yearly" ? plan.yearlyPrice : plan.price;
+        const pricing = planPriceDetails(plan,interval);
+        const hasCurrentPlanPrice = isCurrentPlan && Number.isFinite(savedAmount) && savedAmount > 0;
+        const displayedAmount = hasCurrentPlanPrice ? savedAmount : pricing.price;
+        const originalPrice = !isCurrentPlan && pricing.discountPercent > 0
+          ? `<del>${formatNaira(pricing.originalPrice)}</del> `
+          : "";
         const features = [...getLimitFeatures(limits),"Independent account workspace","2-3 days of hands-on training"];
         if (!currentPaidPlan) features.push("Secure Paystack checkout");
         const badge = isCurrentPlan ? "YOUR CURRENT PLAN" : key === "growth" ? "MOST POPULAR" : "";
@@ -1450,8 +1743,8 @@
         return `<article class="plan-card ${isCurrentPlan || key === "growth" ? "featured" : ""}">
           ${badge ? `<div class="plan-popular">${badge}</div>` : ""}
           <div class="plan-name">${escapeHtml(plan.name)}</div>
-          <div class="plan-price">${formatNaira(amount)}<small> / ${interval === "yearly" ? "year" : "month"}</small></div>
-          <div class="plan-billing-note">${isCurrentPlan ? `Currently billed ${interval}` : interval === "yearly" ? "Billed yearly" : "Billed monthly"}</div>
+          <div class="plan-price">${originalPrice}${formatNaira(displayedAmount)}<small> / ${pricing.period}</small></div>
+          <div class="plan-billing-note">${isCurrentPlan ? `Currently billed ${interval}` : planBillingNote(plan,interval,interval === "yearly" ? "Billed yearly" : "Billed monthly")}</div>
           <p class="plan-description">${escapeHtml(planDescriptions[key] || "A plan for your workspace.")}</p>
           <ul class="plan-list">${features.map(feature => `<li>${escapeHtml(feature)}</li>`).join("")}</ul>
           ${isCurrentPlan && dateText ? `<p class="plan-billing-note">Plan expires ${escapeHtml(dateText)}</p>` : ""}
@@ -1487,8 +1780,27 @@
           if (!remotePlan || typeof remotePlan.name !== "string" ||
               !Number.isSafeInteger(Number(remotePlan.monthlyPrice)) ||
               !Number.isSafeInteger(Number(remotePlan.yearlyPrice)) ||
-              Number(remotePlan.monthlyPrice) <= 0 || Number(remotePlan.yearlyPrice) <= 0) {
+              Number(remotePlan.monthlyPrice) <= 0 || Number(remotePlan.yearlyPrice) <= 0 ||
+              !Number.isFinite(Number(remotePlan.monthlyDiscountPercent)) ||
+              !Number.isFinite(Number(remotePlan.yearlyDiscountPercent)) ||
+              Number(remotePlan.monthlyDiscountPercent) < 0 || Number(remotePlan.monthlyDiscountPercent) >= 100 ||
+              Number(remotePlan.yearlyDiscountPercent) < 0 || Number(remotePlan.yearlyDiscountPercent) >= 100 ||
+              !Number.isSafeInteger(Number(remotePlan.monthlyAmountKobo)) ||
+              !Number.isSafeInteger(Number(remotePlan.yearlyAmountKobo)) ||
+              Number(remotePlan.monthlyAmountKobo) <= 0 || Number(remotePlan.yearlyAmountKobo) <= 0) {
             throw new Error(`Apps Script plan settings are missing or invalid for ${key}.`);
+          }
+          const monthlyDiscountedKobo = Math.round(
+            Number(remotePlan.monthlyPrice) * 100 *
+            (100 - Number(remotePlan.monthlyDiscountPercent)) / 100
+          );
+          const yearlyDiscountedKobo = Math.round(
+            Number(remotePlan.yearlyPrice) * 100 *
+            (100 - Number(remotePlan.yearlyDiscountPercent)) / 100
+          );
+          if (monthlyDiscountedKobo !== Number(remotePlan.monthlyAmountKobo) ||
+              yearlyDiscountedKobo !== Number(remotePlan.yearlyAmountKobo)) {
+            throw new Error(`Apps Script discount settings are inconsistent for ${key}.`);
           }
           const validLimit = value => value === null ||
             (Number.isSafeInteger(value) && value >= 0);
@@ -1502,9 +1814,17 @@
             throw new Error(`Apps Script plan limits are missing or invalid for ${key}.`);
           }
           subscriptionPlans[key].name = remotePlan.name;
-          subscriptionPlans[key].price = Number(remotePlan.monthlyPrice);
-          subscriptionPlans[key].yearlyPrice = Number(remotePlan.yearlyPrice);
-          subscriptionPlans[key].limits = remotePlan.limits;
+          subscriptionPlans[key].monthlyOriginalPrice = Number(remotePlan.monthlyPrice);
+          subscriptionPlans[key].yearlyOriginalPrice = Number(remotePlan.yearlyPrice);
+          subscriptionPlans[key].monthlyDiscountPercent = Number(remotePlan.monthlyDiscountPercent);
+          subscriptionPlans[key].yearlyDiscountPercent = Number(remotePlan.yearlyDiscountPercent);
+          subscriptionPlans[key].price = Number(remotePlan.monthlyAmountKobo) / 100;
+          subscriptionPlans[key].yearlyPrice = Number(remotePlan.yearlyAmountKobo) / 100;
+          const buildingLimits = PLAN_PROPERTY_LIMITS[key];
+          subscriptionPlans[key].limits = Object.assign({},remotePlan.limits,{
+            landlord:Object.assign({},rentalLimits,buildingLimits),
+            property_agent:Object.assign({},agentLimits,buildingLimits)
+          });
         });
         planConfigReady = true;
         planConfigError = "";
@@ -1523,11 +1843,6 @@
         }
       } catch (_) {
         planConfigError = "Subscription plans are temporarily unavailable. Please try again later.";
-        document.querySelectorAll("[data-plan-features]").forEach(list => {
-          const item = document.createElement("li");
-          item.textContent = "Plan limits are unavailable right now.";
-          list.replaceChildren(item);
-        });
         status.textContent = "Plan pricing and access limits are unavailable right now. Please try again later.";
         renderPortalSubscription();
       }
@@ -1681,14 +1996,18 @@
         return false;
       }
     }
+    function mergeAccountSettings(settings) {
+      if (!settings || typeof settings !== "object" || Array.isArray(settings)) return;
+      ["business","owner","email","phone","address","bankName","bankAccountName","bankAccountNumber"].forEach(key => {
+        if (Object.prototype.hasOwnProperty.call(settings,key)) accountSettings[key] = settings[key];
+      });
+    }
     function cacheWorkspaceSnapshot(workspace, pendingSync) {
       if (activeAccount?.accountType === "real_estate_agent") {
         Object.keys(realEstateData).forEach(key => {
           realEstateData[key] = Array.isArray(workspace[key]) ? workspace[key] : [];
         });
-        if (workspace.settings && typeof workspace.settings === "object") {
-          Object.assign(accountSettings,workspace.settings);
-        }
+        mergeAccountSettings(workspace.settings);
         syncAccountSettingsFields();
         renderRealEstatePortal();
         writeWorkspaceCache(pendingSync);
@@ -1702,18 +2021,21 @@
       documents = Array.isArray(workspace.documents) ? workspace.documents : [];
       agentClients = Array.isArray(workspace.clients) ? workspace.clients : [];
       agentInspections = Array.isArray(workspace.inspections) ? workspace.inspections : [];
-      if (workspace.settings && typeof workspace.settings === "object") {
-        Object.assign(accountSettings,workspace.settings);
-      }
+      rentTransferReviews = Array.isArray(workspace.rentTransferReviews) ? workspace.rentTransferReviews : [];
+      mergeAccountSettings(workspace.settings);
       syncAccountSettingsFields();
       refreshAll();
       writeWorkspaceCache(pendingSync);
     }
     function syncAccountSettingsFields() {
-      ["Business","Owner","Email","Phone","Address"].forEach(key => {
+      ["Business","Owner","Email","Phone","Address","BankName","BankAccountName","BankAccountNumber"].forEach(key => {
         const field = document.getElementById("settings" + key);
-        if (field) field.value = accountSettings[key.toLowerCase()] || "";
+        const settingKey = key.charAt(0).toLowerCase() + key.slice(1);
+        if (field) field.value = accountSettings[settingKey] || "";
       });
+      syncBankPickerFromSettings();
+      document.getElementById("paystackSecretField").hidden = activeAccount?.accountType !== "landlord";
+      document.getElementById("landlordBankTransferSettings").hidden = activeAccount?.accountType !== "landlord";
       if (activeAccount) {
         activeAccount.owner = accountSettings.owner || activeAccount.owner;
         activeAccount.business = accountSettings.business || activeAccount.business;
@@ -1727,6 +2049,50 @@
         token:token,
         workspace:JSON.stringify(snapshot)
       });
+    }
+    async function saveWorkspaceSnapshotNow(token) {
+      while (workspaceSyncInFlight) {
+        await new Promise(resolve => setTimeout(resolve,50));
+      }
+      clearTimeout(workspaceSyncTimer);
+      clearTimeout(workspaceSyncRetryTimer);
+      workspaceSyncRetryTimer = null;
+      workspaceSyncQueued = false;
+      workspaceSyncInFlight = true;
+      const version = ++workspaceSyncVersion;
+      let retryable = false;
+      try {
+        const result = await saveWorkspaceSnapshot(token,currentWorkspaceSnapshot());
+        const notificationWarnings = Array.isArray(result.notificationWarnings)
+          ? result.notificationWarnings
+          : [];
+        workspaceSyncRetryNeeded = false;
+        workspaceSyncRetryDelay = 5000;
+        workspaceSyncErrorNotified = false;
+        if (version === workspaceSyncVersion) writeWorkspaceCache(false);
+        else workspaceSyncQueued = true;
+        if (notificationWarnings.length) {
+          showToast("Settings saved, but tenant email notification issue: " + notificationWarnings[0]);
+        }
+        return result;
+      } catch (error) {
+        workspaceSyncRetryNeeded = true;
+        retryable = isRetryableWorkspaceSyncError(error);
+        workspaceSyncQueued = retryable || version !== workspaceSyncVersion;
+        writeWorkspaceCache(true);
+        throw error;
+      } finally {
+        workspaceSyncInFlight = false;
+        if (workspaceSyncQueued) {
+          if (retryable) {
+            workspaceSyncRetryTimer = setTimeout(flushWorkspaceSync,workspaceSyncRetryDelay);
+            workspaceSyncRetryDelay = Math.min(workspaceSyncRetryDelay * 2,60000);
+          } else {
+            clearTimeout(workspaceSyncTimer);
+            workspaceSyncTimer = setTimeout(flushWorkspaceSync,0);
+          }
+        }
+      }
     }
     async function initializeWorkspaceSync(token) {
       const cached = readWorkspaceCache(activeAccount);
@@ -1822,6 +2188,10 @@
         if (tenantPortalAccess) {
           clearTimeout(tenantPortalRefreshTimer);
           refreshTenantPortalData();
+        }
+        if (activeAccount && ["landlord","property_agent"].includes(activeAccount.accountType)) {
+          clearTimeout(landlordPaymentRefreshTimer);
+          refreshLandlordPaymentRecords();
         }
         if (activeAccount?.accountType === "landlord") {
           clearTimeout(maintenanceNotificationTimer);
@@ -1930,7 +2300,7 @@
       } else if (mode === "signup") {
         const nextStep = sessionStorage.getItem("keyflow_subscription_checkout_required") === "true"
           ? "Verify your email, choose a plan, and complete payment before entering your portal."
-          : "Your 14-day trial starts after verification, and your portal opens right away.";
+          : "Your 7-day trial starts after verification, and your portal opens right away.";
         publicAuthBody.innerHTML = `<div class="field"><label for="signupAccountType">Account type</label><select id="signupAccountType"><option value="landlord">Landlord</option><option value="property_agent">Property Agent</option><option value="real_estate_agent">Real Estate Agent</option></select></div><div class="google-auth" id="googleSignInButton"></div><div class="auth-divider">or sign up with email</div><form id="landlordSignUpForm"><p style="margin:0 0 14px;color:var(--muted);font-size:11px;line-height:1.5"><strong style="color:var(--navy)">Step 1 of 3 · Create your Clasten Homes account</strong><br>${nextStep}</p><div class="field"><label for="landlordName">Your name</label><input id="landlordName" autocomplete="name" required></div><div class="field"><label for="landlordBusiness">Business / portfolio name</label><input id="landlordBusiness" autocomplete="organization" required></div><div class="field"><label for="landlordSignUpEmail">Email address</label><input id="landlordSignUpEmail" type="email" autocomplete="email" required></div><div class="field"><label for="landlordSignUpPassword">Create password</label><input id="landlordSignUpPassword" type="password" autocomplete="new-password" minlength="8" required><small style="color:var(--muted);font-size:10px">Use at least 8 characters.</small></div><div class="auth-message" id="publicAuthMessage" role="alert"></div><button class="primary-btn" type="submit">Create account</button><p class="auth-switch">Already have an account? <button type="button" data-auth="signin">Sign in</button></p></form>`;
         document.getElementById("landlordSignUpForm").addEventListener("submit",signUpLandlord);
         renderGoogleSignIn(mode);
@@ -1950,9 +2320,8 @@
           const updateCheckoutSummary = () => {
             const plan = subscriptionPlans[document.getElementById("subscriptionPlan").value];
             const interval = document.getElementById("subscriptionBillingInterval").value;
-            const total = interval === "yearly" ? plan.yearlyPrice : plan.price;
             document.getElementById("subscriptionCheckoutSummary").innerHTML =
-              `<strong>${escapeHtml(plan.name)} plan · ${interval}</strong><span>${formatNaira(total)} / ${interval === "yearly" ? "year" : "month"} · Paystack</span>`;
+              `<strong>${escapeHtml(plan.name)} plan · ${interval}</strong><span>${planCheckoutPriceMarkup(plan,interval)}</span>`;
           };
           document.getElementById("subscriptionPlan").addEventListener("change",updateCheckoutSummary);
           document.getElementById("subscriptionBillingInterval").addEventListener("change",updateCheckoutSummary);
@@ -1968,10 +2337,8 @@
           return;
         }
         const plan = subscriptionPlans[desiredPlan];
-        const total = billingInterval === "yearly" ? plan.yearlyPrice : plan.price;
-        const period = billingInterval === "yearly" ? "year" : "month";
         const notificationWarning = sessionStorage.getItem("keyflow_auth_notice");
-        publicAuthBody.innerHTML = `<div class="checkout-summary"><strong>${plan.name} plan · ${billingInterval}</strong><span>${formatNaira(total)} / ${period} · Paystack</span></div><p style="font-size:12px;line-height:1.6;color:var(--muted)"><strong style="color:var(--navy)">Complete your subscription</strong><br>Continue securely to Paystack to pay for your selected plan. You'll return here after payment is confirmed.</p>${notificationWarning ? `<p class="demo-notice">${escapeHtml(notificationWarning)}</p>` : ""}<div id="publicAuthMessage" class="auth-message" role="alert"></div><button class="primary-btn" id="paystackCheckout" type="button">Continue to Paystack</button><p class="auth-switch"><button type="button" id="backToPlans">Change plan</button></p>`;
+        publicAuthBody.innerHTML = `<div class="checkout-summary"><strong>${escapeHtml(plan.name)} plan · ${billingInterval}</strong><span>${planCheckoutPriceMarkup(plan,billingInterval)}</span></div><p style="font-size:12px;line-height:1.6;color:var(--muted)"><strong style="color:var(--navy)">Complete your subscription</strong><br>Continue securely to Paystack to pay for your selected plan. You'll return here after payment is confirmed.</p>${notificationWarning ? `<p class="demo-notice">${escapeHtml(notificationWarning)}</p>` : ""}<div id="publicAuthMessage" class="auth-message" role="alert"></div><button class="primary-btn" id="paystackCheckout" type="button">Continue to Paystack</button><p class="auth-switch"><button type="button" id="backToPlans">Change plan</button></p>`;
         document.getElementById("paystackCheckout").addEventListener("click",startPaystackCheckout);
         document.getElementById("backToPlans").addEventListener("click",() => {
           desiredPlan = "";
@@ -2276,6 +2643,9 @@
         sessionStorage.removeItem("keyflow_subscription_checkout_required");
       }
       openPublicAuth(button.dataset.auth);
+      if (button.dataset.accountType) {
+        document.getElementById("signupAccountType").value = button.dataset.accountType;
+      }
     }));
     publicAuthBody.addEventListener("click",event => {
       const switchButton = event.target.closest("[data-auth]");
@@ -2324,7 +2694,11 @@
     const paystackReference = paystackReturnParams.get("reference") ||
       paystackReturnParams.get("trxref") ||
       sessionStorage.getItem("keyflow_paystack_pending_reference");
-    if (paystackReference) completePaystackReturn(paystackReference);
+    if (paystackReference && /^clasten-rent-/.test(paystackReference)) {
+      sessionStorage.setItem("clasten_tenant_rent_pending_reference",paystackReference);
+    } else if (paystackReference) {
+      completePaystackReturn(paystackReference);
+    }
     loadPlanConfiguration();
     document.getElementById("closePublicAuth").addEventListener("click",closePublicAuth);
     publicAuthLayer.addEventListener("click",event => { if (event.target === publicAuthLayer) closePublicAuth(); });
@@ -2433,7 +2807,10 @@
     if (tenantAccessToken) {
       startSessionVerification("tenant");
       document.getElementById("publicShell").hidden = true;
-      openTenantPortalFromLink(tenantAccessToken).catch(error => {
+      openTenantPortalFromLink(tenantAccessToken).then(() => {
+        const pendingRentReference = sessionStorage.getItem("clasten_tenant_rent_pending_reference");
+        if (pendingRentReference) completeTenantRentReturn(pendingRentReference);
+      }).catch(error => {
         if (/tenant portal link is invalid or has expired/i.test(String(error?.message || ""))) {
           sessionStorage.removeItem(TENANT_PORTAL_SESSION_KEY);
           tenantAccessToken = "";
@@ -2474,6 +2851,7 @@
         initializeWorkspaceSync(storedAuthSession.token).then(async () => {
           await completeSessionVerification();
           refreshMaintenanceNotifications();
+          refreshLandlordPaymentRecords();
         }).catch(error => {
           stopSessionVerification();
           showToast(error.message || "Could not load your workspace from Google Sheets.");
@@ -2496,7 +2874,7 @@
       const result = await callAppsScript("loadTenantPortal",{token:token});
       if (!Array.isArray(result.tenant) || result.tenant.length < 8 ||
           !Array.isArray(result.payments) || !Array.isArray(result.documents) ||
-          !Array.isArray(result.maintenance)) {
+          !Array.isArray(result.maintenance) || !Array.isArray(result.rentTransferReviews)) {
         throw new Error("The tenant portal returned incomplete data. Ask your landlord to generate a new link.");
       }
       tenantPortalAccess = {
@@ -2504,7 +2882,11 @@
         tenant:result.tenant,
         payments:result.payments,
         documents:result.documents,
-        maintenance:result.maintenance
+        maintenance:result.maintenance,
+        rentPaymentsEnabled:result.rentPaymentsEnabled === true,
+        bankTransferDetails:result.bankTransferDetails || null,
+        bankTransferDetailsAvailable:Object.prototype.hasOwnProperty.call(result,"bankTransferDetails"),
+        rentTransferReviews:result.rentTransferReviews
       };
       tenants = [result.tenant];
       payments = result.payments;
@@ -2528,6 +2910,55 @@
       tenantPortalRefreshTimer = setTimeout(refreshTenantPortalData,delay);
     }
 
+    function scheduleLandlordPaymentRefresh(delay=PORTAL_REFRESH_INTERVAL_MS) {
+      clearTimeout(landlordPaymentRefreshTimer);
+      if (!activeAccount || !["landlord","property_agent"].includes(activeAccount.accountType)) return;
+      landlordPaymentRefreshTimer = setTimeout(refreshLandlordPaymentRecords,delay);
+    }
+
+    async function refreshLandlordPaymentRecords() {
+      const accountId = activeAccount?.id;
+      const authSession = parseJSON(sessionStorage.getItem("keyflow_auth_session"),null);
+      if (!accountId || !authSession?.token ||
+          !["landlord","property_agent"].includes(activeAccount?.accountType) ||
+          landlordPaymentRefreshInFlight) return;
+      if (workspaceSyncQueued || workspaceSyncInFlight) {
+        scheduleLandlordPaymentRefresh(5000);
+        return;
+      }
+      landlordPaymentRefreshInFlight = true;
+      try {
+        const result = await callAppsScript("loadWorkspace",{token:authSession.token});
+        if (!Array.isArray(result.workspace?.payments) || !Array.isArray(result.workspace?.tenants)) {
+          throw new Error("The server returned incomplete rent or tenant records.");
+        }
+        if (activeAccount?.id !== accountId || workspaceSyncQueued || workspaceSyncInFlight) return;
+        payments = result.workspace.payments;
+        tenants = result.workspace.tenants;
+          rentTransferReviews = Array.isArray(result.workspace.rentTransferReviews)
+            ? result.workspace.rentTransferReviews : [];
+        renderPayments(
+          document.getElementById("paymentSearch").value,
+          document.getElementById("paymentFilter").value
+        );
+          renderBankTransferReviews();
+        renderTenants(
+          document.getElementById("tenantSearch").value,
+          document.getElementById("tenantFilter").value
+        );
+        updateDashboard();
+        landlordPaymentRefreshErrorNotified = false;
+      } catch (error) {
+        if (activeAccount?.id === accountId && !landlordPaymentRefreshErrorNotified) {
+          landlordPaymentRefreshErrorNotified = true;
+          showToast(error.message || "Payment records could not refresh.");
+        }
+      } finally {
+        landlordPaymentRefreshInFlight = false;
+        scheduleLandlordPaymentRefresh();
+      }
+    }
+
     async function refreshTenantPortalData() {
       const token = tenantPortalAccess?.token;
       if (!token || tenantPortalRefreshInFlight) return;
@@ -2537,22 +2968,36 @@
       }
       tenantPortalRefreshInFlight = true;
       try {
-        const result = await callAppsScript("loadTenantMaintenance",{token:token});
-        if (!Array.isArray(result.maintenance) || !Array.isArray(result.documents)) {
-          throw new Error("The tenant portal returned incomplete maintenance or document data.");
+        const result = await callAppsScript("loadTenantPortal",{token:token});
+        if (!Array.isArray(result.tenant) || !Array.isArray(result.payments) ||
+            !Array.isArray(result.maintenance) || !Array.isArray(result.documents) ||
+            !Array.isArray(result.rentTransferReviews)) {
+          throw new Error("The tenant portal returned incomplete payment, maintenance, or document data.");
         }
         if (tenantPortalAccess?.token !== token) return;
+        if (Array.isArray(result.tenant)) {
+          tenantPortalAccess.tenant = result.tenant;
+          tenants = [result.tenant];
+        }
+        if (Array.isArray(result.payments)) {
+          payments = result.payments;
+          tenantPortalAccess.payments = result.payments;
+        }
+        tenantPortalAccess.rentPaymentsEnabled = result.rentPaymentsEnabled === true;
+        tenantPortalAccess.bankTransferDetails = result.bankTransferDetails || null;
+        tenantPortalAccess.bankTransferDetailsAvailable =
+          Object.prototype.hasOwnProperty.call(result,"bankTransferDetails");
+        tenantPortalAccess.rentTransferReviews = result.rentTransferReviews;
         maintenance = result.maintenance;
         documents = result.documents;
         tenantPortalAccess.maintenance = result.maintenance;
         tenantPortalAccess.documents = result.documents;
         document.getElementById("tenantPortalRefreshStatus").textContent = "";
-        renderTenantDocuments(currentTenant());
-        renderTenantMaintenance(currentTenant());
+        renderTenantPortal();
       } catch (error) {
         if (tenantPortalAccess?.token === token) {
           document.getElementById("tenantPortalRefreshStatus").textContent =
-            `Maintenance updates could not refresh: ${error.message || "Please try again shortly."}`;
+            `Portal updates could not refresh: ${error.message || "Please try again shortly."}`;
         }
       } finally {
         tenantPortalRefreshInFlight = false;
@@ -2580,7 +3025,7 @@
       });
       document.getElementById("propertyGrid").innerHTML = filtered.length ? filtered.map(p => {
         const realIndex = properties.indexOf(p);
-        return `<article class="property-card"><div class="property-image ${p.image ? "has-image" : ""}">${p.image ? `<img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" onerror="this.onerror=null;this.parentElement.innerHTML='<div class=&quot;property-image-placeholder&quot;>Image unavailable</div>'">` : `<div class="property-image-placeholder">No property image</div>`}</div><div class="property-body"><div style="display:flex;justify-content:space-between;gap:8px"><div><div class="property-name">${escapeHtml(p.name)}</div><div class="property-address">${escapeHtml(p.address)}</div></div>${actionButtons("properties",realIndex)}</div><div class="property-meta"><div><span>Total units</span><strong>${p.units || 0} units</strong></div><div><span>Occupancy</span><strong>${p.occupied || 0} occupied</strong></div><div><span>Monthly rent</span><strong>${formatNaira(p.rent)}</strong></div></div></div></article>`;
+        return `<article class="property-card"><div class="property-image ${p.image ? "has-image" : ""}">${p.image ? `<img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" onerror="this.onerror=null;this.parentElement.innerHTML='<div class=&quot;property-image-placeholder&quot;>Image unavailable</div>'">` : `<div class="property-image-placeholder">No property image</div>`}</div><div class="property-body"><div style="display:flex;justify-content:space-between;gap:8px"><div><div class="property-name">${escapeHtml(p.name)}</div><div class="property-address">${escapeHtml(p.address)}</div></div>${actionButtons("properties",realIndex)}</div><div class="property-meta"><div><span>Total units</span><strong>${p.units || 0} units</strong></div><div><span>Occupancy</span><strong>${p.occupied || 0} occupied</strong></div><div><span>Annual rent</span><strong>${formatNaira(p.rent)}</strong></div></div></div></article>`;
       }).join("") : `<div class="empty-state" style="grid-column:1/-1"><strong>No properties yet</strong>Add a property to get started.</div>`;
     }
     function tableRows(target, rows, template) {
@@ -2592,12 +3037,87 @@
     }
     function renderLeases(filter="", status="All statuses") {
       const filtered = leases.map((r,i) => ({r,i})).filter(x => x.r.join(" ").toLowerCase().includes(filter.toLowerCase()) && (status === "All statuses" || x.r[5] === status));
-      tableRows("leaseRows", filtered, x => { const r=x.r,i=x.i; const reminder = activeAccount?.accountType === "landlord" && !workspaceReadOnly && isLeaseRenewalDue(r) ? `<button class="link-btn" onclick="sendTenantReminder('renewal',${i},this)">Send renewal reminder</button>` : ""; return `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(formatDateDisplay(r[2]))}</td><td>${escapeHtml(formatDateDisplay(r[3]))}</td><td><strong>${formatNaira(r[4])}</strong></td><td>${badge(r[5])}</td><td>${reminder}${actionButtons("leases",i)}</td></tr>`; });
+      tableRows("leaseRows", filtered, x => { const r=x.r,i=x.i; const landlord = activeAccount?.accountType === "landlord" && !workspaceReadOnly; const reminder = landlord && isLeaseRenewalDue(r) ? `<button class="link-btn" onclick="sendTenantReminder('renewal',${i},this)">Send renewal reminder</button>` : ""; const whatsapp = landlord ? `<button class="link-btn" onclick="shareLeaseReminder(${i})">WhatsApp reminder</button>` : ""; const agreement = ["landlord","property_agent"].includes(activeAccount?.accountType) && !workspaceReadOnly ? `<button class="link-btn" onclick="openAgreement(${i})">Draft agreement</button>` : ""; return `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(formatDateDisplay(r[2]))}</td><td>${escapeHtml(formatDateDisplay(r[3]))}</td><td><strong>${formatNaira(r[4])}</strong></td><td>${badge(r[5])}</td><td>${agreement}${reminder}${whatsapp}${actionButtons("leases",i)}</td></tr>`; });
     }
     function renderPayments(filter="", status="All statuses") {
-      const filtered = payments.map((r,i) => ({r,i})).filter(x => x.r.join(" ").toLowerCase().includes(filter.toLowerCase()) && (status === "All statuses" || x.r[5] === status));
-      tableRows("paymentRows", filtered, x => { const r=x.r,i=x.i; const reminder = activeAccount?.accountType === "landlord" && String(r[5]).toLowerCase() !== "paid" && !workspaceReadOnly ? `<button class="link-btn" onclick="sendTenantReminder('rent',${i},this)">${isPaymentOverdue(r) ? "Send overdue notice" : "Send rent reminder"}</button>` : ""; return `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(formatDateDisplay(r[2]))}</td><td><strong>${formatNaira(r[3])}</strong></td><td>${escapeHtml(r[4])}</td><td>${badge(r[5])}</td><td><div class="actions"><button class="table-action" title="View payment record for ${escapeHtml(r[0])}" onclick="showPaymentRecord(${i})">▣</button>${reminder}${actionButtons("payments",i)}</div></td></tr>`; });
+      const filtered = payments.map((r,i) => ({r,i})).filter(x => x.r.join(" ").toLowerCase().includes(filter.toLowerCase()) && (status === "All statuses" || String(x.r[5] || "").toLowerCase() === status.toLowerCase()));
+      tableRows("paymentRows", filtered, x => { const r=x.r,i=x.i; const landlord = activeAccount?.accountType === "landlord" && !workspaceReadOnly; const unpaid = String(r[5] || "").trim().toLowerCase() !== "paid"; const scheduled = String(r[5] || "").trim().toLowerCase() === "scheduled"; const collected = landlordCollectedAmount(r); const amountText = collected > 0 && unpaid ? `${formatNaira(collected)} received / ${formatNaira(r[3])}` : formatNaira(r[3]); const reminder = landlord && unpaid && !scheduled ? `<button class="link-btn" onclick="sendTenantReminder('rent',${i},this)">${isPaymentOverdue(r) ? "Send overdue notice" : "Send rent reminder"}</button>` : ""; const whatsapp = landlord ? `<button class="link-btn" onclick="${unpaid ? `shareRentInvoice(${i})` : `shareRentReceipt(${i})`}">WhatsApp ${unpaid ? "invoice" : "receipt"}</button>${unpaid && !scheduled ? `<button class="link-btn" onclick="shareRentReminder(${i})">WhatsApp reminder</button>` : ""}` : ""; return `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(formatDateDisplay(r[2]))}</td><td><strong>${amountText}</strong></td><td>${escapeHtml(r[4])}</td><td>${badge(r[5])}</td><td><div class="actions"><button class="table-action" title="View payment record for ${escapeHtml(r[0])}" onclick="showPaymentRecord(${i})">▣</button>${reminder}${whatsapp}${actionButtons("payments",i)}</div></td></tr>`; });
     }
+    function renderBankTransferReviews() {
+      const panel = document.getElementById("bankTransferReviewsPanel");
+      const landlord = activeAccount?.accountType === "landlord";
+      panel.hidden = !landlord;
+      if (!landlord) return;
+      const pending = rentTransferReviews.filter(review =>
+        String(review[9] || "").trim().toLowerCase() === "pending review"
+      );
+      document.getElementById("bankTransferReviewList").innerHTML = pending.length
+        ? pending.map(review => {
+          const receiptUrl = String(review[8] || "");
+          const safeReceiptUrl = /^https:\/\/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)/i.test(receiptUrl)
+            ? `<a class="link-btn" href="${escapeHtml(receiptUrl)}" target="_blank" rel="noopener">Open receipt</a>`
+            : `<span class="activity-time">Receipt link unavailable</span>`;
+          const actions = workspaceReadOnly ? "" : `<button class="secondary-btn" type="button" onclick="reviewTenantTransfer('${escapeHtml(review[0])}','approve',this)">Approve</button><button class="link-btn" type="button" onclick="reviewTenantTransfer('${escapeHtml(review[0])}','reject',this)">Mark incomplete</button>`;
+          return `<article class="activity-copy" style="padding:14px 18px;border-top:1px solid var(--line);align-items:flex-start"><div style="flex:1"><strong>${escapeHtml(review[2])} · ${escapeHtml(review[3])}</strong><span>${formatNaira(review[5])} transferred ${escapeHtml(formatDateDisplay(review[6]))} · submitted ${escapeHtml(formatDateDisplay(review[10]))}</span><span>Due ${escapeHtml(formatDateDisplay(review[4]))}${review[7] ? ` · Ref: ${escapeHtml(review[7])}` : ""}</span><div class="actions" style="margin-top:8px">${safeReceiptUrl}${actions}</div></div></article>`;
+        }).join("")
+        : `<div class="empty-state"><strong>No receipts awaiting review</strong>Tenant-submitted bank transfer receipts will appear here.</div>`;
+    }
+    function landlordCollectedAmount(payment) {
+      if (String(payment[5] || "").trim().toLowerCase() === "paid") return Number(payment[3] || 0);
+      return rentTransferReviews.filter(review =>
+        String(review[9] || "").trim().toLowerCase() === "approved" &&
+        String(review[2] || "") === String(payment[0] || "") &&
+        String(review[3] || "") === String(payment[1] || "") &&
+        formatDateInputValue(review[4]) === formatDateInputValue(payment[2])
+      ).reduce((sum,review) => {
+        const amount = Number(review[5]);
+        return sum + (Number.isFinite(amount) && amount > 0 ? amount : 0);
+      },0);
+    }
+    async function reviewTenantTransfer(reviewId,decision,button) {
+      if (workspaceReadOnly || activeAccount?.accountType !== "landlord") return;
+      let reviewNote = "";
+      if (decision === "reject") {
+        reviewNote = window.prompt("Why is this receipt incomplete? The tenant will see this reason.") || "";
+        if (!reviewNote.trim()) return;
+      }
+      const authSession = parseJSON(sessionStorage.getItem("keyflow_auth_session"),null);
+      if (!authSession?.token) {
+        showToast("Sign in again before reviewing receipts.");
+        return;
+      }
+      button.disabled = true;
+      try {
+        await callAppsScript("reviewTenantBankTransfer",{
+          token:authSession.token,reviewId:reviewId,decision:decision,reviewNote:reviewNote
+        });
+      } catch (error) {
+        button.disabled = false;
+        showToast(error.message || "Could not review this receipt.");
+        return;
+      }
+      try {
+        const result = await callAppsScript("loadWorkspace",{token:authSession.token});
+        if (!Array.isArray(result.workspace?.payments) ||
+            !Array.isArray(result.workspace?.tenants) ||
+            !Array.isArray(result.workspace?.rentTransferReviews)) {
+          throw new Error("The server returned incomplete payment review data.");
+        }
+        payments = result.workspace.payments;
+        tenants = result.workspace.tenants;
+        rentTransferReviews = result.workspace.rentTransferReviews;
+        renderBankTransferReviews();
+        renderPayments(
+          document.getElementById("paymentSearch").value,
+          document.getElementById("paymentFilter").value
+        );
+        updateDashboard();
+        showToast(decision === "approve" ? "Receipt approved and payment records updated." : "Receipt marked incomplete.");
+      } catch (error) {
+        showToast(`Receipt reviewed, but portal records could not refresh: ${error.message || "reload the workspace."}`);
+      }
+    }
+    window.reviewTenantTransfer = reviewTenantTransfer;
     function isPaymentOverdue(payment) {
       if (String(payment[5] || "").toLowerCase() === "overdue") return true;
       const dueDate = parseWorkspaceDate(payment[2]);
@@ -2637,6 +3157,168 @@
         }
       }
     }
+    function shareWhatsApp(phone,message) {
+      const normalized = normalizeTenantWhatsAppPhone(phone);
+      if (!normalized) {
+        showToast("Add a valid tenant phone number, including country code, to use WhatsApp.");
+        return;
+      }
+      const link = `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
+      window.open(link,"_blank","noopener");
+    }
+    function tenantForPayment(payment) {
+      return tenants.find(tenant => String(tenant[0] || "") === String(payment?.[0] || ""));
+    }
+    function shareRentInvoice(index) {
+      const payment = payments[index];
+      if (!payment) return;
+      shareWhatsApp(tenantForPayment(payment)?.[7],
+        `Rent invoice ${"PAY-" + String(index + 1).padStart(5,"0")}\n\nDear ${payment[0]},\nAmount due: ${formatNaira(payment[3])}\nProperty: ${payment[1]}\nDue date: ${formatDateDisplay(payment[2])}\n\nPlease contact your landlord if you have any questions.\n\n${accountSettings.business || "Clasten Homes"}`);
+    }
+    function shareRentReminder(index) {
+      const payment = payments[index];
+      if (!payment) return;
+      shareWhatsApp(tenantForPayment(payment)?.[7],
+        `Rent reminder\n\nDear ${payment[0]}, your rent payment of ${formatNaira(payment[3])} for ${payment[1]} is ${isPaymentOverdue(payment) ? "overdue" : "due"} (${formatDateDisplay(payment[2])}).\n\n${accountSettings.business || "Clasten Homes"}`);
+    }
+    function shareRentReceipt(index) {
+      const payment = payments[index];
+      if (!payment) return;
+      shareWhatsApp(tenantForPayment(payment)?.[7],
+        `Rent payment receipt ${"RCP-" + String(index + 1).padStart(5,"0")}\n\nDear ${payment[0]}, we received ${formatNaira(payment[3])} for ${payment[1]} on ${formatDateDisplay(payment[2])} via ${payment[4]}.${payment[6] ? `\nPaystack reference: ${payment[6]}` : ""}\n\n${accountSettings.business || "Clasten Homes"}`);
+    }
+    function shareLeaseReminder(index) {
+      const lease = leases[index];
+      const tenant = lease && tenants.find(record => String(record[0] || "") === String(lease[0] || ""));
+      if (!lease) return;
+      shareWhatsApp(tenant?.[7],
+        `Lease reminder\n\nDear ${lease[0]}, your tenancy for ${lease[1]} ends on ${formatDateDisplay(lease[3])}. Please contact us to discuss renewal.\n\n${accountSettings.business || "Clasten Homes"}`);
+    }
+    function tenancyAgreementText(leaseIndex,templateType) {
+      const lease = leases[leaseIndex];
+      if (!lease) return "";
+      const tenant = tenants.find(record => String(record[0] || "") === String(lease[0] || ""));
+      const property = properties.find(record => String(record.name || "") === String(lease[1] || ""));
+      const ownerName = accountSettings.owner || activeAccount?.owner || "Landlord";
+      const business = accountSettings.business || "Clasten Homes";
+      const tenantContact = [tenant?.[1],tenant?.[7]].filter(Boolean).join(" / ") || "Not provided";
+      const unit = tenant?.[3] ? `, Unit ${tenant[3]}` : "";
+      const depositValue = document.getElementById("agreementDeposit").value;
+      const deposit = depositValue === "" ? "To be agreed" : formatNaira(depositValue);
+      const startDate = formatDateDisplay(lease[2]) || "To be agreed";
+      const endDate = formatDateDisplay(lease[3]) || "To be agreed";
+      const heading = templateType === "renewal" ? "TENANCY RENEWAL AGREEMENT" : "RESIDENTIAL TENANCY AGREEMENT";
+      const opening = templateType === "renewal"
+        ? `The parties agree to renew the tenancy on the terms below, beginning ${startDate} and ending ${endDate}. Any additional agreed changes should be written in this document.`
+        : `This agreement is made between ${ownerName} (${business}), referred to as the Landlord, and ${lease[0]}, referred to as the Tenant.`;
+      return `${heading}
+Agreement date: ${formatDateDisplay(new Date())}
+
+PARTIES
+Landlord: ${ownerName} (${business})
+Landlord contact: ${accountSettings.phone || "Not provided"} · ${accountSettings.address || "Address to be added"}
+Tenant: ${lease[0]}
+Tenant contact: ${tenantContact}
+
+PROPERTY
+${lease[1]}${unit}
+Address: ${property?.address || "Property address to be added"}
+
+TERM
+${opening}
+Start date: ${startDate}
+End date: ${endDate}
+
+RENT AND DEPOSIT
+Annual rent: ${formatNaira(lease[4])}
+Security deposit: ${deposit}
+Rent is payable yearly in advance on the date and by the method agreed by the parties. Any change to rent must be agreed and documented in writing.
+
+TENANCY TERMS
+1. The Tenant will use the property as a private residence and take reasonable care of it and its fixtures.
+2. The Tenant will promptly report damage or repairs requiring the Landlord's attention.
+3. The Landlord and Tenant will agree responsibility for utilities, routine upkeep, and other charges in writing.
+4. The Tenant will not sublet or transfer the tenancy without the Landlord's written consent.
+5. The Landlord may arrange reasonable access for inspection or repairs with prior notice, except in an emergency.
+6. Either party may end or renew the tenancy by giving notice and following the applicable law and any agreed notice period.
+7. At the end of the tenancy, the Tenant will return the property and keys in a reasonable condition, allowing for fair wear and tear.
+8. Any additional terms or changes must be recorded below and accepted by both parties.
+
+ADDITIONAL AGREED TERMS
+
+
+SIGNATURES
+Landlord: ______________________________    Date: ______________
+
+Tenant:   ______________________________    Date: ______________`;
+    }
+    function renderAgreementTemplate() {
+      const leaseIndex = Number(document.getElementById("agreementLease").value);
+      document.getElementById("agreementText").value = tenancyAgreementText(
+        leaseIndex,document.getElementById("agreementTemplate").value
+      );
+    }
+    function openAgreement(leaseIndex) {
+      if (workspaceReadOnly || !leases[leaseIndex]) return;
+      const select = document.getElementById("agreementLease");
+      select.innerHTML = leases.map((lease,index) =>
+        `<option value="${index}">${escapeHtml(lease[0])} · ${escapeHtml(lease[1])} · ${escapeHtml(formatDateDisplay(lease[2]))}</option>`
+      ).join("");
+      select.value = String(leaseIndex);
+      document.getElementById("agreementTemplate").value = "new";
+      document.getElementById("agreementDeposit").value = "";
+      renderAgreementTemplate();
+      document.getElementById("agreementBackdrop").classList.add("open");
+    }
+    document.getElementById("createAgreementButton").addEventListener("click",() => {
+      if (!leases.length) {
+        showToast("Add a lease before creating an agreement.");
+        return;
+      }
+      openAgreement(0);
+    });
+    document.getElementById("agreementLease").addEventListener("change",() => {
+      document.getElementById("agreementDeposit").value = "";
+      renderAgreementTemplate();
+    });
+    document.getElementById("agreementTemplate").addEventListener("change",renderAgreementTemplate);
+    document.getElementById("agreementDeposit").addEventListener("input",renderAgreementTemplate);
+    function closeAgreement() { document.getElementById("agreementBackdrop").classList.remove("open"); }
+    document.getElementById("closeAgreement").addEventListener("click",closeAgreement);
+    document.getElementById("cancelAgreement").addEventListener("click",closeAgreement);
+    document.getElementById("agreementBackdrop").addEventListener("click",event => {
+      if (event.target === event.currentTarget) closeAgreement();
+    });
+    document.getElementById("downloadAgreement").addEventListener("click",() => {
+      const content = document.getElementById("agreementText").value;
+      if (!content.trim()) {
+        showToast("Choose a lease before downloading an agreement.");
+        return;
+      }
+      const url = URL.createObjectURL(new Blob([content],{type:"text/plain;charset=utf-8"}));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "tenancy-agreement.txt";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url),1000);
+      showToast("Agreement template downloaded.");
+    });
+    document.getElementById("printAgreement").addEventListener("click",() => {
+      const content = document.getElementById("agreementText").value;
+      if (!content.trim()) {
+        showToast("Choose a lease before printing an agreement.");
+        return;
+      }
+      const printWindow = window.open("","_blank");
+      if (!printWindow) {
+        showToast("Allow pop-ups to print the agreement.");
+        return;
+      }
+      printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Tenancy agreement</title><style>body{font:12pt/1.6 Arial,sans-serif;max-width:800px;margin:40px auto;white-space:pre-wrap}</style></head><body>${escapeHtml(content)}<\/body><\/html>`);
+      printWindow.document.close();
+      printWindow.focus();
+      printWindow.print();
+    });
     function renderMaintenance(filter="", priority="All priorities") {
       const filtered = maintenance.map((r,i) => ({r,i})).filter(x => x.r.join(" ").toLowerCase().includes(filter.toLowerCase()) && (priority === "All priorities" || x.r[2] === priority));
       tableRows("maintenanceRows", filtered, x => { const r=x.r,i=x.i; return `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(r[3])}</td><td>${badge(r[2])}</td><td>${badge(r[4])}</td><td>${escapeHtml(formatDateDisplay(r[5]))}</td><td>${actionButtons("maintenance",i)}</td></tr>`; });
@@ -2980,18 +3662,21 @@
     renderProperties(); renderTenants(); renderLeases(); renderPayments(); renderMaintenance(); renderDocuments();
     function updateDashboard() {
       const now = new Date();
-      const paidPayments = payments.filter(p => p[5] === "Paid");
-      const paid = paidPayments.reduce((sum,p) => sum + Number(p[3] || 0), 0);
+      const collectedAmount = landlordCollectedAmount;
+      const paidPayments = payments.filter(p =>
+        String(p[5] || "").trim().toLowerCase() === "paid" || collectedAmount(p) > 0
+      );
+      const paid = paidPayments.reduce((sum,p) => sum + collectedAmount(p), 0);
       const monthRevenue = paidPayments.filter(p => {
         const date = parseWorkspaceDate(p[2]);
         if (!date) return false;
         return !Number.isNaN(date.getTime()) && date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
-      }).reduce((sum,p) => sum + Number(p[3] || 0), 0);
+      }).reduce((sum,p) => sum + collectedAmount(p), 0);
       const yearRevenue = paidPayments.filter(p => {
         const date = parseWorkspaceDate(p[2]);
         if (!date) return false;
         return !Number.isNaN(date.getTime()) && date.getFullYear() === now.getFullYear();
-      }).reduce((sum,p) => sum + Number(p[3] || 0), 0);
+      }).reduce((sum,p) => sum + collectedAmount(p), 0);
       const totalUnits = properties.reduce((sum,p) => sum + Number(p.units || 0), 0);
       const occupiedUnits = properties.reduce((sum,p) => sum + Number(p.occupied || 0), 0);
       const openMaintenance = maintenance.filter(m => m[4] !== "Resolved").length;
@@ -3003,7 +3688,9 @@
       document.getElementById("dashTenants").nextElementSibling.textContent = tenants.length ? "Tenant profiles on file" : "No tenants added";
       document.getElementById("dashMaintenance").textContent = openMaintenance;
       document.getElementById("dashMaintenance").nextElementSibling.textContent = openMaintenance ? `${openMaintenance} open requests` : "No open requests";
-      const outstanding = payments.filter(p => p[5] !== "Paid").reduce((sum,p) => sum + Number(p[3] || 0), 0);
+      const outstanding = payments.filter(p =>
+        !["paid","scheduled"].includes(String(p[5] || "").trim().toLowerCase())
+      ).reduce((sum,p) => sum + Math.max(0,Number(p[3] || 0) - collectedAmount(p)),0);
       document.getElementById("reportCollected").textContent = formatNaira(yearRevenue);
       document.getElementById("reportOutstanding").textContent = formatNaira(outstanding);
       document.getElementById("reportNOI").textContent = formatNaira(paid);
@@ -3013,7 +3700,8 @@
         return lease[5] !== "Ended" && endDate && endDate >= new Date(now.getFullYear(),now.getMonth(),now.getDate()) && endDate <= endLimit;
       });
       const urgentRequests = maintenance.filter(item => item[2] === "Urgent" && item[4] !== "Resolved").length;
-      const allPayments = payments.reduce((sum,p) => sum + Number(p[3] || 0),0);
+      const allPayments = payments.filter(p => String(p[5] || "").trim().toLowerCase() !== "scheduled")
+        .reduce((sum,p) => sum + Number(p[3] || 0),0);
       const collectionRate = allPayments ? Math.round(paid / allPayments * 100) : null;
       document.getElementById("leaseRenewalCount").textContent = upcomingLeases.length;
       document.getElementById("leaseRenewalNote").textContent = upcomingLeases.length ? `${upcomingLeases[0][0]}${upcomingLeases.length > 1 ? ` and ${upcomingLeases.length-1} more` : ""} needs a renewal review` : "No leases ending in the next 90 days";
@@ -3025,11 +3713,11 @@
       const monthTotals = Array(12).fill(0);
       paidPayments.forEach(p => {
         const date = parseWorkspaceDate(p[2]);
-        if (date && date.getFullYear() === year) monthTotals[date.getMonth()] += Number(p[3] || 0);
+        if (date && date.getFullYear() === year) monthTotals[date.getMonth()] += collectedAmount(p);
       });
       const peak = Math.max(...monthTotals, 1);
       document.getElementById("chartBars").innerHTML = monthTotals.map((amount,index) => `<div class="bar ${index === now.getMonth() ? "current" : ""}" title="${formatNaira(amount)}" style="height:${amount ? Math.max(4,amount / peak * 100) : 0}%"></div>`).join("");
-      const propertyRevenue = property => paidPayments.filter(p => p[1] === property.name).reduce((sum,p) => sum + Number(p[3] || 0), 0);
+      const propertyRevenue = property => paidPayments.filter(p => p[1] === property.name).reduce((sum,p) => sum + collectedAmount(p), 0);
       document.getElementById("reportRows").innerHTML = properties.length ? properties.map(p => {
         const revenue = propertyRevenue(p);
         return `<tr><td><strong>${escapeHtml(p.name)}</strong></td><td>${p.units || 0}</td><td>${p.units ? Math.round(Number(p.occupied || 0)/Number(p.units)*100)+"%" : "0%"}</td><td>${formatNaira(revenue)}</td><td>—</td><td>${formatNaira(revenue)}</td></tr>`;
@@ -3054,7 +3742,7 @@
       const steps = [
         {type:"properties",label:"Add a property",hint:"Start with a building or rental unit",complete:properties.length > 0,enabled:true},
         {type:"tenants",label:"Add a tenant",hint:"Create a resident profile",complete:tenants.length > 0,enabled:properties.length > 0},
-        {type:"leases",label:"Add a lease",hint:"Record dates and monthly rent",complete:leases.length > 0,enabled:tenants.length > 0}
+        {type:"leases",label:"Add a lease",hint:"Record dates and annual rent",complete:leases.length > 0,enabled:tenants.length > 0}
       ];
       const dismissed = sessionStorage.getItem(appKey("onboarding_dismissed")) === "true";
       onboarding.hidden = dismissed || steps.every(step => step.complete);
@@ -3079,6 +3767,25 @@
       document.getElementById("pageSubtitle").textContent = titles[view][1];
       document.getElementById("sidebar").classList.remove("open");
       document.getElementById("addBtn").style.display = ["tenantPortal","subscription"].includes(view) ? "none" : "inline-flex";
+      if (view === "settings" && activeAccount?.accountType === "landlord") loadPaystackSecretStatus();
+    }
+    async function loadPaystackSecretStatus() {
+      const status = document.getElementById("paystackSecretStatus");
+      status.textContent = "Checking Paystack connection…";
+      try {
+        const authSession = parseJSON(sessionStorage.getItem("keyflow_auth_session"),null);
+        if (!authSession?.token) throw new Error("Sign in again to check your Paystack connection.");
+        const result = await callAppsScript("loadPaystackSecretStatus",{token:authSession.token});
+        if (!result.status || typeof result.status.connected !== "boolean" ||
+            (result.status.connected && !/^[A-Za-z0-9_-]{4}$/.test(result.status.last4 || ""))) {
+          throw new Error("The backend returned an invalid Paystack connection status.");
+        }
+        status.textContent = result.status.connected
+          ? `Connected · key ending in ${result.status.last4}. Tenant rent payments go directly to your Paystack account.`
+          : "Not connected. Verify a Paystack secret key to enable tenant rent payments.";
+      } catch (error) {
+        status.textContent = error.message || "Could not check the Paystack connection.";
+      }
     }
     document.querySelectorAll(".nav-item[data-view]").forEach(n => n.addEventListener("click", () => navigate(n.dataset.view)));
     document.addEventListener("click", event => {
@@ -3148,6 +3855,136 @@
         ? tenantDocuments.map(doc => `<div class="portal-doc"><div><strong>${escapeHtml(doc[0])}</strong><small>${escapeHtml(doc[3] ? formatDateDisplay(doc[3]) : "Document")}</small></div>${doc[4] ? `<a class="link-btn" href="${escapeHtml(doc[4])}" target="_blank" rel="noopener">Open</a>` : `<span class="activity-time">Ask your landlord for a copy</span>`}</div>`).join("")
         : `<div class="empty-state"><strong>No documents shared yet</strong>Ask your landlord to share a lease or property document.</div>`;
     }
+    function tenantRentTransferReviews(payment,tenant) {
+      const email = String(tenant?.[1] || "").trim().toLowerCase();
+      return (tenantPortalAccess?.rentTransferReviews || []).filter(review =>
+        String(review[1] || "").trim().toLowerCase() === email &&
+        String(review[2] || "") === String(payment?.[0] || "") &&
+        String(review[3] || "") === String(payment?.[1] || "") &&
+        formatDateInputValue(review[4]) === formatDateInputValue(payment?.[2])
+      );
+    }
+    function approvedRentTransferAmount(payment,tenant) {
+      return tenantRentTransferReviews(payment,tenant).filter(review =>
+        String(review[9] || "").trim().toLowerCase() === "approved"
+      ).reduce((total,review) => {
+        const amount = Number(review[5]);
+        return total + (Number.isFinite(amount) && amount > 0 ? amount : 0);
+      },0);
+    }
+    function isRentInstallmentPaid(payment,tenant) {
+      if (String(payment?.[5] || "").trim().toLowerCase() === "paid") return true;
+      const amount = Number(payment?.[3]);
+      return Number.isFinite(amount) && amount > 0 &&
+        approvedRentTransferAmount(payment,tenant) >= amount - 0.005;
+    }
+    function tenantBankTransferReady() {
+      const details = tenantPortalAccess?.bankTransferDetails;
+      return Boolean(String(details?.bankName || "").trim() &&
+        String(details?.accountName || "").trim() &&
+        String(details?.accountNumber || "").trim());
+    }
+    function tenantRentPaymentMethodAvailable() {
+      return Boolean(tenantPortalAccess?.rentPaymentsEnabled || tenantBankTransferReady());
+    }
+    function tenantBankTransferAvailableForPayment(tenantPaymentIndex) {
+      if (!tenantBankTransferReady()) return false;
+      if (tenantPaymentIndex === "tenantProfile") return true;
+      const tenant = currentTenant();
+      const tenantPayments = payments.filter(record =>
+        String(record[0] || "") === String(tenant?.[0] || "")
+      );
+      const payment = tenantPayments[Number(tenantPaymentIndex)];
+      return Boolean(payment &&
+        String(payment[1] || "") === String(tenant?.[2] || "") &&
+        formatDateInputValue(payment[2]) === formatDateInputValue(tenant?.[6]));
+    }
+    function renderTenantPayments(tenant) {
+      if (!tenant) return;
+      const tenantPayments = payments.filter(payment => payment[0] === tenant[0]);
+      const due = tenantPayments.filter(payment =>
+        !["paid","scheduled"].includes(String(payment[5] || "").trim().toLowerCase())
+      ).reduce((sum,payment) => sum + Math.max(0,Number(payment[3] || 0) - approvedRentTransferAmount(payment,tenant)),0);
+      document.getElementById("portalBalance").textContent = formatNaira(due);
+      renderTenantRentPaymentAction(tenant);
+      document.getElementById("tenantPaymentRows").innerHTML = tenantPayments.length ? tenantPayments.map(payment => {
+        const index = payments.indexOf(payment);
+        const paymentIndex = tenantPayments.indexOf(payment);
+        const isPaid = isRentInstallmentPaid(payment,tenant);
+        const transferReviews = tenantRentTransferReviews(payment,tenant);
+        const transferPending = transferReviews.some(review => String(review[9] || "").toLowerCase() === "pending review");
+        const payButton = !isPaid && !transferPending &&
+          approvedRentTransferAmount(payment,tenant) <= 0 &&
+          (tenantPortalAccess?.rentPaymentsEnabled || tenantBankTransferAvailableForPayment(paymentIndex))
+          ? `<button class="link-btn" onclick="chooseTenantPaymentMethod(${paymentIndex},this)">Pay rent</button> `
+          : "";
+        const status = isPaid ? "Paid"
+          : transferPending ? "Pending review"
+            : approvedRentTransferAmount(payment,tenant) > 0 ? "Partially paid" : payment[5];
+        const amountPaid = approvedRentTransferAmount(payment,tenant);
+        const amountText = amountPaid > 0 && !isPaid
+          ? `${formatNaira(amountPaid)} received / ${formatNaira(payment[3])}`
+          : formatNaira(payment[3]);
+        return `<tr><td>${escapeHtml(formatDateDisplay(payment[2]))}</td><td>${escapeHtml(payment[1])}</td><td>${escapeHtml(payment[4])}</td><td><strong>${amountText}</strong></td><td>${badge(status)}</td><td>${payButton}<button class="link-btn" onclick="showPaymentRecord(${index})">View</button></td></tr>`;
+      }).join("") : `<tr><td colspan="6"><div class="empty-state"><strong>No payment history yet</strong>Your landlord’s payment records will appear here.</div></td></tr>`;
+    }
+    function renderTenantBankTransfer(tenant) {
+      const panel = document.getElementById("tenantBankTransferPanel");
+      const details = tenantPortalAccess?.bankTransferDetails;
+      panel.hidden = false;
+      const detailsContainer = document.getElementById("tenantBankTransferDetails");
+      const form = document.getElementById("tenantBankTransferForm");
+      const reviews = (tenantPortalAccess?.rentTransferReviews || []).slice().reverse();
+      document.getElementById("tenantTransferReviewHistory").innerHTML = reviews.length
+        ? reviews.map(review => `<div class="activity-copy" style="padding:8px 0;border-top:1px solid var(--line)"><strong>${escapeHtml(review[3])} · ${formatNaira(review[5])} · ${escapeHtml(review[9])}</strong><span>${escapeHtml(formatDateDisplay(review[6]))}${review[12] ? ` · ${escapeHtml(review[12])}` : ""}</span></div>`).join("")
+        : `<p style="font-size:11px;color:var(--muted);margin:8px 0">No transfer receipts submitted for review.</p>`;
+      if (!details) {
+        const message = tenantPortalAccess?.bankTransferDetailsAvailable === false
+          ? "Bank transfer details are not available from the portal service yet. Ask your landlord to deploy the latest Apps Script version."
+          : "Your landlord hasn’t added bank transfer details yet. Please contact them.";
+        detailsContainer.innerHTML = `<p role="status" style="font-size:11px;color:var(--muted);margin:0">${escapeHtml(message)}</p>`;
+        form.hidden = true;
+        return;
+      }
+      const bankName = String(details.bankName || "").trim();
+      const accountName = String(details.accountName || "").trim();
+      const accountNumber = String(details.accountNumber || "").trim();
+      const bankTransferReady = Boolean(bankName && accountName && accountNumber);
+      const dueDate = formatDateInputValue(tenant?.[6]);
+      const payment = payments.find(record =>
+        String(record[0] || "") === String(tenant?.[0] || "") &&
+        String(record[1] || "") === String(tenant?.[2] || "") &&
+        formatDateInputValue(record[2]) === dueDate
+      ) || [tenant?.[0],tenant?.[2],dueDate,tenant?.[5],"Bank transfer","Pending",""];
+      const approved = approvedRentTransferAmount(payment,tenant);
+      const remaining = Math.max(0,Number(payment[3] || 0) - approved);
+      const hasPaid = isRentInstallmentPaid(payment,tenant);
+      detailsContainer.innerHTML =
+        `<strong>${escapeHtml(bankName || "Bank name not provided")}</strong><span>${escapeHtml(accountName || "Account name not provided")} · ${escapeHtml(accountNumber || "Account number not provided")}</span>${bankTransferReady ? `<button class="link-btn" type="button" id="copyTenantBankAccount">Copy account details</button>` : `<small role="status">Your landlord needs to complete all bank details before you can submit a receipt.</small>`}<small>Remaining annual rent balance: ${formatNaira(remaining)}</small>`;
+      form.hidden = hasPaid || !bankTransferReady;
+      const amountInput = document.getElementById("tenantTransferAmount");
+      amountInput.max = String(remaining);
+      amountInput.placeholder = remaining ? `Up to ${remaining}` : "";
+      const transferDateInput = document.getElementById("tenantTransferDate");
+      if (!transferDateInput.value) {
+        const today = new Date();
+        today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+        transferDateInput.value = today.toISOString().slice(0,10);
+      }
+      const copyButton = document.getElementById("copyTenantBankAccount");
+      if (copyButton) {
+        copyButton.onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(
+              `Bank: ${bankName}\nAccount name: ${accountName}\nAccount number: ${accountNumber}`
+            );
+            showToast("Bank account details copied.");
+          } catch (_) {
+            showToast("Could not copy the account details. Select and copy them manually.");
+          }
+        };
+      }
+    }
     function renderTenantPortal() {
       const tenant = currentTenant();
       if (!tenant) {
@@ -3168,17 +4005,259 @@
       document.getElementById("portalLeaseStatus").textContent = tenant[4] || "—";
       document.getElementById("portalUnitLabel").textContent = `${tenant[2] || "Property"} · Unit ${tenant[3] || "—"}`;
       document.getElementById("portalNextPayment").textContent = tenant[6] ? `Next payment: ${formatDateDisplay(tenant[6])}` : "Next payment date not set";
-      const tenantPayments = payments.filter(payment => payment[0] === tenant[0]);
-      const due = tenantPayments.filter(payment => payment[5] !== "Paid").reduce((sum,payment) => sum + Number(payment[3] || 0),0);
-      document.getElementById("portalBalance").textContent = formatNaira(due);
-      document.getElementById("tenantPaymentRows").innerHTML = tenantPayments.length ? tenantPayments.map(payment => {
-        const index = payments.indexOf(payment);
-        return `<tr><td>${escapeHtml(formatDateDisplay(payment[2]))}</td><td>${escapeHtml(payment[1])}</td><td>${escapeHtml(payment[4])}</td><td><strong>${formatNaira(payment[3])}</strong></td><td>${badge(payment[5])}</td><td><button class="link-btn" onclick="showPaymentRecord(${index})">View</button></td></tr>`;
-      }).join("") : `<tr><td colspan="6"><div class="empty-state"><strong>No payment history yet</strong>Your landlord’s payment records will appear here.</div></td></tr>`;
+      renderTenantPayments(tenant);
+      renderTenantBankTransfer(tenant);
       renderTenantDocuments(tenant);
       renderTenantMaintenance(tenant);
       document.getElementById("tenantProfileEmail").value = tenant[1] || "";
       document.getElementById("tenantProfilePhone").value = tenant[7] || "";
+    }
+    function renderTenantRentPaymentAction(tenant) {
+      const button = document.getElementById("tenantProfilePayRent");
+      const message = document.getElementById("tenantRentPaymentMessage");
+      const amount = Number(tenant?.[5]);
+      const dueDate = formatDateInputValue(tenant?.[6]);
+      const property = String(tenant?.[2] || "");
+      const currentPayment = payments.find(payment =>
+        String(payment[0] || "") === String(tenant?.[0] || "") &&
+        String(payment[1] || "") === property &&
+        formatDateInputValue(payment[2]) === dueDate
+      );
+      const currentInstallmentPaid = currentPayment && isRentInstallmentPaid(currentPayment,tenant);
+      const transferReviews = currentPayment ? tenantRentTransferReviews(currentPayment,tenant) : [];
+      const hasPendingTransfer = transferReviews.some(review => String(review[9] || "").toLowerCase() === "pending review");
+      const approvedTransfer = currentPayment ? approvedRentTransferAmount(currentPayment,tenant) : 0;
+      button.disabled = true;
+      button.textContent = "Pay rent";
+      button.hidden = !tenantRentPaymentMethodAvailable() && !currentInstallmentPaid;
+      if (currentInstallmentPaid) {
+        button.textContent = "Already paid";
+        message.textContent = `Your annual rent due ${formatDateDisplay(dueDate)} is marked paid.`;
+      } else if (hasPendingTransfer) {
+        message.textContent = "A bank transfer receipt is awaiting landlord review. Online checkout is paused to prevent duplicate payment.";
+      } else if (approvedTransfer > 0) {
+        message.textContent = `Your landlord approved ${formatNaira(approvedTransfer)}. Submit another bank transfer receipt for the remaining balance.`;
+      } else if (!property) {
+        message.textContent = "Your landlord needs to add your property details before you can pay rent.";
+      } else if (!Number.isFinite(amount) || amount <= 0) {
+        message.textContent = "Your landlord needs to set a valid annual rent amount before you can pay.";
+      } else if (!dueDate) {
+        message.textContent = "Your landlord needs to set your next payment date before you can pay rent.";
+      } else if (!tenantPortalAccess?.rentPaymentsEnabled) {
+        if (tenantBankTransferReady()) {
+          button.disabled = false;
+          message.textContent = `Annual rent of ${formatNaira(amount)} is due on ${formatDateDisplay(dueDate)}. Choose bank transfer to continue.`;
+        } else {
+          message.textContent = "Online rent payments and bank transfer are not available yet. Please contact your landlord.";
+        }
+      } else {
+        button.disabled = false;
+        const availableMethods = [];
+        if (tenantPortalAccess?.rentPaymentsEnabled) availableMethods.push("Paystack");
+        if (tenantBankTransferReady()) availableMethods.push("bank transfer");
+        message.textContent = `Annual rent of ${formatNaira(amount)} is due on ${formatDateDisplay(dueDate)}. Choose ${availableMethods.join(" or ")}.`;
+      }
+    }
+    function closeTenantPaymentMethod() {
+      document.getElementById("tenantPaymentMethodBackdrop").classList.remove("open");
+      const trigger = tenantPaymentMethodRequest?.button;
+      tenantPaymentMethodRequest = null;
+      trigger?.focus();
+    }
+    function chooseTenantPaymentMethod(tenantPaymentIndex,button) {
+      if (!tenantPortalAccess?.token) {
+        showToast("Open your tenant portal link again before paying rent.");
+        return;
+      }
+      if (!tenantPortalAccess?.rentPaymentsEnabled &&
+          !tenantBankTransferAvailableForPayment(tenantPaymentIndex)) {
+        showToast("No rent payment method is currently available. Please contact your landlord.");
+        return;
+      }
+      tenantPaymentMethodRequest = {tenantPaymentIndex:tenantPaymentIndex,button:button};
+      const paystackButton = document.getElementById("tenantPaystackMethod");
+      const bankTransferButton = document.getElementById("tenantBankTransferMethod");
+      const paystackAvailable = Boolean(tenantPortalAccess.rentPaymentsEnabled);
+      const bankDetailsReady = tenantBankTransferReady();
+      const bankTransferAvailable = tenantBankTransferAvailableForPayment(tenantPaymentIndex);
+      paystackButton.disabled = !paystackAvailable;
+      bankTransferButton.disabled = !bankTransferAvailable;
+      document.getElementById("tenantPaymentMethodStatus").textContent =
+        `${paystackAvailable ? "Paystack is available." : "Paystack is not enabled by your landlord."} ` +
+        `${bankTransferAvailable ? "Bank transfer is available." : !bankDetailsReady
+          ? "Bank transfer details are not complete."
+          : "Bank transfer receipts are currently available for your next rent installment only."}`;
+      document.getElementById("tenantPaymentMethodBackdrop").classList.add("open");
+      (paystackAvailable ? paystackButton : bankTransferButton).focus();
+    }
+    document.getElementById("closeTenantPaymentMethod").addEventListener("click",closeTenantPaymentMethod);
+    document.getElementById("cancelTenantPaymentMethod").addEventListener("click",closeTenantPaymentMethod);
+    document.getElementById("tenantPaymentMethodBackdrop").addEventListener("click",event => {
+      if (event.target === event.currentTarget) closeTenantPaymentMethod();
+    });
+    document.getElementById("tenantPaymentMethodBackdrop").addEventListener("keydown",event => {
+      if (event.key === "Escape") closeTenantPaymentMethod();
+    });
+    document.getElementById("tenantPaystackMethod").addEventListener("click",() => {
+      const request = tenantPaymentMethodRequest;
+      if (!request || !tenantPortalAccess?.rentPaymentsEnabled) return;
+      closeTenantPaymentMethod();
+      payTenantRent(request.tenantPaymentIndex,request.button);
+    });
+    document.getElementById("tenantBankTransferMethod").addEventListener("click",() => {
+      if (!tenantPaymentMethodRequest || !tenantBankTransferReady()) return;
+      closeTenantPaymentMethod();
+      const panel = document.getElementById("tenantBankTransferPanel");
+      panel.scrollIntoView({behavior:"smooth",block:"start"});
+      document.getElementById("tenantTransferAmount").focus({preventScroll:true});
+    });
+    async function payTenantRent(tenantPaymentIndex,button) {
+      const token = tenantPortalAccess?.token;
+      if (!token) {
+        showToast("Open your tenant portal link again before paying rent.");
+        return;
+      }
+      const originalLabel = button.textContent;
+      button.disabled = true;
+      button.textContent = "Starting checkout…";
+      try {
+        const request = {
+          token:token,
+          callbackUrl:paystackReturnUrl()
+        };
+        if (tenantPaymentIndex === "tenantProfile") request.paymentSource = "tenantProfile";
+        else request.paymentIndex = tenantPaymentIndex;
+        const result = await callAppsScript("initializeTenantRentPayment",{
+          ...request
+        });
+        const checkoutUrl = new URL(result.authorizationUrl);
+        if (checkoutUrl.protocol !== "https:" || checkoutUrl.hostname !== "checkout.paystack.com" ||
+            !/^clasten-rent-[A-Za-z0-9_-]{10,100}$/.test(result.reference || "")) {
+          throw new Error("The rent checkout session is invalid.");
+        }
+        sessionStorage.setItem("clasten_tenant_rent_pending_reference",result.reference);
+        window.location.assign(checkoutUrl.href);
+      } catch (error) {
+        showToast(error.message || "Could not start rent checkout.");
+        button.disabled = false;
+        button.textContent = originalLabel;
+      }
+    }
+    document.getElementById("tenantProfilePayRent").addEventListener("click",event => {
+      chooseTenantPaymentMethod("tenantProfile",event.currentTarget);
+    });
+    document.getElementById("tenantBankTransferForm").addEventListener("submit",async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const token = tenantPortalAccess?.token;
+      const tenant = currentTenant();
+      const file = document.getElementById("tenantTransferReceipt").files[0];
+      const submitButton = form.querySelector('button[type="submit"]');
+      if (!token || !tenant) {
+        showToast("Open your tenant portal link again before submitting a receipt.");
+        return;
+      }
+      if (!file || !file.size || file.size > MAX_DOCUMENT_UPLOAD_BYTES ||
+          !["image/jpeg","image/png","application/pdf"].includes(uploadFileMimeType(file))) {
+        showToast("Choose a non-empty JPEG, PNG, or PDF receipt no larger than 5 MB.");
+        return;
+      }
+      submitButton.disabled = true;
+      submitButton.textContent = "Uploading receipt…";
+      try {
+        const fileData = await readFileAsBase64(file);
+        const result = await callAppsScript("submitTenantBankTransfer",{
+          token:token,
+          amount:document.getElementById("tenantTransferAmount").value,
+          transferDate:document.getElementById("tenantTransferDate").value,
+          bankReference:document.getElementById("tenantTransferReference").value.trim(),
+          fileName:file.name,
+          mimeType:uploadFileMimeType(file),
+          fileData:fileData
+        });
+        if (!Array.isArray(result.review) || result.review.length < 13) {
+          throw new Error("The server did not confirm the receipt submission.");
+        }
+        tenantPortalAccess.rentTransferReviews = tenantPortalAccess.rentTransferReviews || [];
+        tenantPortalAccess.rentTransferReviews.push(result.review);
+        form.reset();
+        renderTenantPortal();
+        let refreshWarning = "";
+        try {
+          const latest = await callAppsScript("loadTenantPortal",{token:token});
+          if (!Array.isArray(latest.payments) || !Array.isArray(latest.rentTransferReviews)) {
+            throw new Error("The portal returned incomplete payment review data.");
+          }
+          if (tenantPortalAccess?.token === token) {
+            tenantPortalAccess.tenant = latest.tenant;
+            tenantPortalAccess.payments = latest.payments;
+            tenantPortalAccess.rentTransferReviews = latest.rentTransferReviews;
+            tenantPortalAccess.bankTransferDetails = latest.bankTransferDetails || null;
+            tenantPortalAccess.bankTransferDetailsAvailable =
+              Object.prototype.hasOwnProperty.call(latest,"bankTransferDetails");
+            payments = latest.payments;
+            tenants = [latest.tenant];
+            renderTenantPortal();
+          }
+        } catch (error) {
+          refreshWarning = ` Receipt submitted, but portal refresh failed: ${error.message || "reload shortly."}`;
+        }
+        showToast(refreshWarning
+          ? refreshWarning
+          : "Receipt submitted. It will remain pending until your landlord reviews it.");
+      } catch (error) {
+        showToast(error.message || "Could not submit the bank transfer receipt.");
+      } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = "Submit receipt for review";
+      }
+    });
+    window.addEventListener("pagehide",() => {
+      document.querySelectorAll("#tenantProfilePayRent, #tenantPaymentRows button").forEach(button => {
+        if (button.textContent.trim() === "Starting checkout…") {
+          button.disabled = false;
+          button.textContent = "Pay rent";
+        }
+      });
+    });
+    async function completeTenantRentReturn(reference) {
+      const token = tenantPortalAccess?.token;
+      if (!token || !/^clasten-rent-[A-Za-z0-9_-]{10,100}$/.test(reference || "")) return;
+      const status = document.getElementById("tenantPortalRefreshStatus");
+      status.textContent = "Verifying your rent payment…";
+      try {
+        await callAppsScript("verifyTenantRentPayment",{token:token,reference:reference});
+        const result = await callAppsScript("loadTenantPortal",{token:token});
+        if (!Array.isArray(result.payments) || !Array.isArray(result.tenant) ||
+            !Array.isArray(result.rentTransferReviews)) {
+          throw new Error("The tenant portal returned incomplete payment details.");
+        }
+        if (tenantPortalAccess?.token !== token) return;
+        tenantPortalAccess.tenant = result.tenant;
+        tenantPortalAccess.payments = result.payments;
+        tenantPortalAccess.documents = result.documents || [];
+        tenantPortalAccess.maintenance = result.maintenance || [];
+        tenantPortalAccess.rentPaymentsEnabled = result.rentPaymentsEnabled === true;
+        tenantPortalAccess.bankTransferDetails = result.bankTransferDetails || null;
+        tenantPortalAccess.bankTransferDetailsAvailable =
+          Object.prototype.hasOwnProperty.call(result,"bankTransferDetails");
+        tenantPortalAccess.rentTransferReviews = result.rentTransferReviews;
+        tenants = [result.tenant];
+        payments = result.payments;
+        documents = tenantPortalAccess.documents;
+        maintenance = tenantPortalAccess.maintenance;
+        sessionStorage.removeItem("clasten_tenant_rent_pending_reference");
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete("reference");
+        cleanUrl.searchParams.delete("trxref");
+        history.replaceState(null,"",cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+        status.textContent = "";
+        renderTenantPortal();
+        showToast("Rent payment confirmed.");
+      } catch (error) {
+        status.innerHTML = `Payment confirmation is pending: ${escapeHtml(error.message || "Please retry verification shortly.")} <button type="button" class="link-btn" id="retryTenantRentVerification">Retry verification</button>`;
+        document.getElementById("retryTenantRentVerification").addEventListener("click",() => completeTenantRentReturn(reference));
+      }
     }
     let generatedTenantPortalShare = null;
     function normalizeTenantWhatsAppPhone(value) {
@@ -3453,9 +4532,9 @@
       ? `<div class="field full"><label for="${id}">Share privately with a tenant (optional)</label><select id="${id}"><option value="">Do not share with a tenant</option>${tenantShareOptions()}</select><small style="color:var(--muted);font-size:10px">Only the selected tenant’s email gets Google Drive access. They may need to open the file while signed in to that Google account.</small></div>`
       : "";
     const modalForms = {
-      properties: () => `<div class="field"><label>Property name</label><input id="f0" required placeholder="e.g. Maple Apartments"></div><div class="field"><label>Address</label><input id="f1" required placeholder="Street address"></div><div class="field"><label>Total units</label><input id="f2" type="number" min="0" required></div><div class="field"><label>Occupied units</label><input id="f3" type="number" min="0" required></div><div class="field"><label>Monthly rent</label><input id="f4" type="number" min="0" required></div><div class="field full"><label>Property image URL (optional)</label><input id="f5" type="url" placeholder="Paste an image URL"><label for="f6" style="display:block;margin:10px 0 5px">Or choose an image from your device</label><input id="f6" type="file" accept="image/jpeg,image/png,image/gif,image/webp"><small style="color:var(--muted);font-size:10px">JPEG, PNG, GIF, or WebP; up to 5 MB.</small><div class="image-preview" id="propertyImagePreview"><img alt="Property image preview"><span>Image preview unavailable</span></div></div>`,
-      tenants: () => `<div class="field"><label>Full name</label><input id="f0" required placeholder="Tenant name"></div><div class="field"><label>Email</label><input id="f1" type="email" required placeholder="tenant@email.com"></div><div class="field"><label>Property</label><select id="f2" required>${propertyOptions()}</select></div><div class="field"><label>Unit</label><input id="f3" placeholder="e.g. 204"></div><div class="field"><label>Lease status</label><select id="f4"><option>Active</option><option>Expiring</option></select></div><div class="field"><label>Monthly rent</label><input id="f5" type="number" min="0" required></div><div class="field"><label>Next payment date</label><input id="f6" type="date"></div><div class="field"><label>Phone</label><input id="f7" type="tel" placeholder="+234..."></div>`,
-      leases: () => `<div class="field"><label>Tenant</label><select id="f0">${tenantOptions()}</select></div><div class="field"><label>Property</label><select id="f1">${propertyOptions()}</select></div><div class="field"><label>Start date</label><input id="f2" type="date"></div><div class="field"><label>End date</label><input id="f3" type="date"></div><div class="field"><label>Monthly rent</label><input id="f4" type="number" min="0"></div><div class="field"><label>Status</label><select id="f5"><option>Active</option><option>Expiring</option><option>Ended</option></select></div><div class="field full"><label for="leaseFile">Upload signed lease document (optional)</label><input id="leaseFile" type="file" accept=".pdf,.doc,.docx,.odt,.rtf,image/*"><small style="color:var(--muted);font-size:10px">Up to 5 MB. Uploaded files are saved in Documents and linked to this tenant and property.</small></div>${tenantShareField("leaseTenantShare")}`,
+      properties: () => `<div class="field"><label>Property name</label><input id="f0" required placeholder="e.g. Maple Apartments"></div><div class="field"><label>Address</label><input id="f1" required placeholder="Street address"></div><div class="field"><label>Total units</label><input id="f2" type="number" min="0" required></div><div class="field"><label>Occupied units</label><input id="f3" type="number" min="0" required></div><div class="field"><label>Annual rent</label><input id="f4" type="number" min="0" required><small style="color:var(--muted);font-size:10px">Enter the full-year amount. Previously saved values are unchanged.</small></div><div class="field full"><label>Property image URL (optional)</label><input id="f5" type="url" placeholder="Paste an image URL"><label for="f6" style="display:block;margin:10px 0 5px">Or choose an image from your device</label><input id="f6" type="file" accept="image/jpeg,image/png,image/gif,image/webp"><small style="color:var(--muted);font-size:10px">JPEG, PNG, GIF, or WebP; up to 5 MB.</small><div class="image-preview" id="propertyImagePreview"><img alt="Property image preview"><span>Image preview unavailable</span></div></div>`,
+      tenants: () => `<div class="field"><label>Full name</label><input id="f0" required placeholder="Tenant name"></div><div class="field"><label>Email</label><input id="f1" type="email" required placeholder="tenant@email.com"></div><div class="field"><label>Property</label><select id="f2" required>${propertyOptions()}</select></div><div class="field"><label>Unit</label><input id="f3" placeholder="e.g. 204"></div><div class="field"><label>Lease status</label><select id="f4"><option>Active</option><option>Expiring</option></select></div><div class="field"><label>Annual rent</label><input id="f5" type="number" min="0" required><small style="color:var(--muted);font-size:10px">Enter the full-year amount. Previously saved values are unchanged.</small></div><div class="field"><label>Next payment date</label><input id="f6" type="date"></div><div class="field"><label>Phone</label><input id="f7" type="tel" placeholder="+234..."></div>`,
+      leases: () => `<div class="field"><label>Tenant</label><select id="f0">${tenantOptions()}</select></div><div class="field"><label>Property</label><select id="f1">${propertyOptions()}</select></div><div class="field"><label>Start date</label><input id="f2" type="date"></div><div class="field"><label>End date</label><input id="f3" type="date"></div><div class="field"><label>Annual rent</label><input id="f4" type="number" min="0"><small style="color:var(--muted);font-size:10px">Enter the full-year amount. Previously saved values are unchanged.</small></div><div class="field"><label>Status</label><select id="f5"><option>Active</option><option>Expiring</option><option>Ended</option></select></div><div class="field full"><label for="leaseFile">Upload signed lease document (optional)</label><input id="leaseFile" type="file" accept=".pdf,.doc,.docx,.odt,.rtf,image/*"><small style="color:var(--muted);font-size:10px">Up to 5 MB. Uploaded files are saved in Documents and linked to this tenant and property.</small></div>${tenantShareField("leaseTenantShare")}`,
       payments: () => `<div class="field"><label>Tenant</label><select id="f0">${tenantOptions()}</select></div><div class="field"><label>Property</label><select id="f1">${propertyOptions()}</select></div><div class="field"><label>Due date</label><input id="f2" type="date"></div><div class="field"><label>Amount</label><input id="f3" type="number" min="0"></div><div class="field"><label>Payment method</label><select id="f4"><option>Bank transfer</option><option>Credit card</option><option>Cash</option></select></div><div class="field"><label>Status</label><select id="f5"><option>Pending</option><option>Paid</option><option>Overdue</option></select></div>`,
       maintenance: () => `<div class="field"><label>Request title</label><input id="f0" placeholder="Describe the issue"></div><div class="field"><label>Property</label><select id="f1">${propertyOptions()}</select></div><div class="field"><label>Priority</label><select id="f2"><option>Normal</option><option>Urgent</option></select></div><div class="field"><label>Tenant</label><select id="f3">${tenantOptions()}</select></div><div class="field"><label>Status</label><select id="f4"><option>Pending</option><option>In-progress</option><option>Resolved</option></select></div><div class="field"><label>Submitted</label><input id="f5" placeholder="Just now"></div><div class="field full"><label>Details</label><textarea id="f6" placeholder="Add useful details"></textarea></div>`,
       documents: () => `<div class="field full"><label for="f6">Import a file <span style="font-weight:500;color:var(--muted)">(up to 5 MB)</span></label><input id="f6" type="file"><small style="color:var(--muted);font-size:10px">Imported files are stored privately and shared with your account email.</small></div><div class="field"><label for="f0">Document name</label><input id="f0" required placeholder="Lease Agreement.pdf"></div><div class="field"><label for="f1">Related to</label><input id="f1" placeholder="Tenant or property"></div><div class="field"><label for="f2">Uploaded by</label><input id="f2"></div><div class="field"><label for="f3">Date</label><input id="f3" type="date"></div><div class="field full"><label for="f4">File URL (optional)</label><input id="f4" type="url" placeholder="https://example.com/document.pdf"></div><div class="field full"><label for="f5">Size</label><input id="f5" placeholder="e.g. 1.2 MB"></div>${tenantShareField("documentTenantShare")}`
@@ -3826,7 +4905,7 @@
       }
       else showToast(editIndex === null ? "Record added successfully" : "Record updated successfully");
     });
-    document.getElementById("saveSettings").addEventListener("click", () => {
+    document.getElementById("saveSettings").addEventListener("click", async event => {
       if (workspaceReadOnly) return;
       const password = document.getElementById("deletePasswordSetting").value.trim();
       if (password) sessionStorage.setItem(appKey("delete_password"), password);
@@ -3837,6 +4916,28 @@
         phone:document.getElementById("settingsPhone").value.trim(),
         address:document.getElementById("settingsAddress").value.trim()
       };
+      if (activeAccount?.accountType === "landlord") {
+        const bankSelect = document.getElementById("settingsBankName");
+        saved.bankName = bankSelect.value === "__other__"
+          ? document.getElementById("settingsBankOther").value.trim()
+          : bankSelect.value.trim();
+        saved.bankAccountName = document.getElementById("settingsBankAccountName").value.trim();
+        saved.bankAccountNumber = document.getElementById("settingsBankAccountNumber").value.trim();
+        const hasBankDetails = saved.bankName || saved.bankAccountName || saved.bankAccountNumber;
+        if (hasBankDetails &&
+            (!saved.bankName || !saved.bankAccountName || !saved.bankAccountNumber)) {
+          showToast("Enter a bank name, account name, and account number together.");
+          return;
+        }
+      }
+      const saveButton = event.currentTarget;
+      const authSession = parseJSON(sessionStorage.getItem("keyflow_auth_session"),null);
+      if (!authSession?.token) {
+        showToast("Sign in again to save your settings.");
+        return;
+      }
+      saveButton.disabled = true;
+      saveButton.textContent = "Saving…";
       Object.assign(accountSettings,saved);
       if (activeAccount) {
         activeAccount.owner = saved.owner || activeAccount.owner;
@@ -3845,8 +4946,94 @@
       }
       document.getElementById("profileOwner").textContent = saved.owner || "Administrator";
       document.getElementById("shellAvatar").textContent = initials(saved.owner || "AM");
-      saveData();
-      showToast("Settings saved.");
+      try {
+        await saveWorkspaceSnapshotNow(authSession.token);
+        saveButton.textContent = "Saved";
+        showToast("Settings saved.");
+      } catch (error) {
+        saveButton.textContent = "Save changes";
+        showToast(error.message || "Settings could not be saved.");
+      } finally {
+        saveButton.disabled = workspaceReadOnly;
+      }
+    });
+    document.getElementById("verifyPaystackSecret").addEventListener("click", async event => {
+      if (workspaceReadOnly || activeAccount?.accountType !== "landlord") return;
+      const input = document.getElementById("settingsPaystackSecret");
+      const status = document.getElementById("paystackSecretStatus");
+      const button = event.currentTarget;
+      const secretKey = input.value.trim();
+      if (!secretKey) {
+        showToast("Enter your Paystack secret key.");
+        input.focus();
+        return;
+      }
+      button.disabled = true;
+      button.textContent = "Verifying…";
+      status.textContent = "Verifying the key with Paystack…";
+      try {
+        const authSession = parseJSON(sessionStorage.getItem("keyflow_auth_session"),null);
+        if (!authSession?.token) throw new Error("Sign in again before connecting Paystack.");
+        const result = await callAppsScript("savePaystackSecret",{
+          token:authSession.token,
+          secretKey:secretKey
+        });
+        if (!result.status?.connected || !/^[A-Za-z0-9_-]{4}$/.test(result.status.last4 || "")) {
+          throw new Error("The backend did not confirm the Paystack key connection.");
+        }
+        status.textContent = `Connected · key ending in ${result.status.last4}. Tenant rent payments go directly to your Paystack account.`;
+        showToast("Paystack key verified and activated.");
+      } catch (error) {
+        status.textContent = error.message || "Could not verify the Paystack key.";
+        showToast(status.textContent);
+      } finally {
+        input.value = "";
+        button.disabled = workspaceReadOnly;
+        button.textContent = "Verify and activate key";
+      }
+    });
+    document.getElementById("loadPaystackWebhookUrl").addEventListener("click", async event => {
+      if (workspaceReadOnly || activeAccount?.accountType !== "landlord") return;
+      const button = event.currentTarget;
+      const status = document.getElementById("paystackWebhookStatus");
+      button.disabled = true;
+      button.textContent = "Loading…";
+      status.textContent = "Getting the secure webhook URL…";
+      try {
+        const authSession = parseJSON(sessionStorage.getItem("keyflow_auth_session"),null);
+        if (!authSession?.token) throw new Error("Sign in again before loading the webhook URL.");
+        const result = await callAppsScript("loadPaystackWebhookUrl",{token:authSession.token});
+        const webhookUrl = new URL(result.webhookUrl);
+        if (webhookUrl.protocol !== "https:" || webhookUrl.hostname !== "script.google.com" ||
+            webhookUrl.searchParams.get("clastenRentAccount") !== activeAccount.id ||
+            !/^[A-Fa-f0-9]{64}$/.test(webhookUrl.searchParams.get("clastenRentWebhook") || "")) {
+          throw new Error("The backend returned an invalid webhook URL.");
+        }
+        document.getElementById("paystackWebhookUrl").value = webhookUrl.href;
+        document.getElementById("copyPaystackWebhookUrl").hidden = false;
+        status.textContent = "Copy this URL into the Webhook URL field in your Paystack Dashboard.";
+      } catch (error) {
+        status.textContent = error.message || "Could not load the webhook URL.";
+      } finally {
+        button.disabled = workspaceReadOnly;
+        button.textContent = "Load webhook URL";
+      }
+    });
+    document.getElementById("copyPaystackWebhookUrl").addEventListener("click", async () => {
+      const input = document.getElementById("paystackWebhookUrl");
+      if (!input.value) return;
+      try {
+        if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(input.value);
+        else {
+          input.select();
+          if (!document.execCommand("copy")) throw new Error("Copy was not available.");
+        }
+        document.getElementById("paystackWebhookStatus").textContent =
+          "Webhook URL copied. Add it to the landlord’s Paystack Dashboard.";
+      } catch (error) {
+        document.getElementById("paystackWebhookStatus").textContent =
+          error.message || "Could not copy the webhook URL. Select and copy it manually.";
+      }
     });
     document.getElementById("notificationsBtn").addEventListener("click",event => {
       const panel = document.getElementById("notificationsPanel");
@@ -3877,7 +5064,7 @@
     });
     document.getElementById("exportReport").addEventListener("click", () => {
       const rows = [["Property","Units","Occupancy","Revenue","Expenses","NOI"], ...properties.map(p => {
-        const revenue = payments.filter(payment => payment[5] === "Paid" && payment[1] === p.name).reduce((sum,payment) => sum + Number(payment[3] || 0),0);
+        const revenue = payments.filter(payment => payment[1] === p.name).reduce((sum,payment) => sum + landlordCollectedAmount(payment),0);
         return [p.name,p.units || 0,p.units ? `${Math.round(Number(p.occupied || 0)/Number(p.units)*100)}%` : "0%",formatNaira(revenue),"",formatNaira(revenue)];
       })];
       const csv = rows.map(row => row.map(value => `"${String(value).replace(/"/g,'""')}"`).join(",")).join("\r\n");
@@ -3895,6 +5082,7 @@
       renderTenants(document.getElementById("tenantSearch").value,document.getElementById("tenantFilter").value);
       renderLeases(document.getElementById("leaseSearch").value,document.getElementById("leaseFilter").value);
       renderPayments(document.getElementById("paymentSearch").value,document.getElementById("paymentFilter").value);
+      renderBankTransferReviews();
       renderMaintenance(document.getElementById("maintenanceSearch").value,document.getElementById("maintenanceFilter").value);
       renderMaintenanceNotifications();
       renderDocuments(document.getElementById("documentSearch").value);
@@ -4015,24 +5203,27 @@
       const isPaid = status.trim().toLowerCase() === "paid";
       const recordNumber = (isPaid ? "RCP-" : "PAY-") + String(index + 1).padStart(5,"0");
       const statusClass = ({paid:"paid",pending:"pending",overdue:"overdue"})[status.trim().toLowerCase()] || "";
+      const whatsappAction = activeAccount?.accountType === "landlord" && !workspaceReadOnly
+        ? `<button class="secondary-btn" onclick="${isPaid ? `shareRentReceipt(${index})` : `shareRentInvoice(${index})`}">WhatsApp ${isPaid ? "receipt" : "invoice"}</button>`
+        : "";
       document.getElementById("receiptBackdrop").classList.add("open");
       document.getElementById("printReceipt").innerHTML = `
         <div class="receipt" id="receiptContent">
           <div class="receipt-head"><div><div class="receipt-brand">Clasten Homes</div><div style="font-size:11px;margin-top:5px">${isPaid ? "Payment receipt" : "Payment record"}</div></div><span class="receipt-status ${statusClass}">${escapeHtml(status)}</span></div>
           <div class="receipt-body">
             <div style="display:flex;justify-content:space-between;margin-bottom:22px"><div><div class="receipt-label">${isPaid ? "Receipt number" : "Record number"}</div><div class="receipt-value">${recordNumber}</div></div><div style="text-align:right"><div class="receipt-label">Payment date / due date</div><div class="receipt-value">${escapeHtml(formatDateDisplay(p[2] || new Date()))}</div></div></div>
-            <div class="receipt-grid"><div><div class="receipt-label">Tenant</div><div class="receipt-value">${escapeHtml(p[0])}</div></div><div><div class="receipt-label">Property</div><div class="receipt-value">${escapeHtml(p[1])}</div></div><div><div class="receipt-label">Payment method</div><div class="receipt-value">${escapeHtml(p[4])}</div></div><div><div class="receipt-label">Status</div><div class="receipt-value">${escapeHtml(status)}</div></div></div>
+            <div class="receipt-grid"><div><div class="receipt-label">Tenant</div><div class="receipt-value">${escapeHtml(p[0])}</div></div><div><div class="receipt-label">Property</div><div class="receipt-value">${escapeHtml(p[1])}</div></div><div><div class="receipt-label">Payment method</div><div class="receipt-value">${escapeHtml(p[4])}</div></div><div><div class="receipt-label">Status</div><div class="receipt-value">${escapeHtml(status)}</div></div>${p[6] ? `<div><div class="receipt-label">Paystack reference</div><div class="receipt-value">${escapeHtml(p[6])}</div></div>` : ""}</div>
             <div class="receipt-total"><span><strong style="display:block;font-size:12px">${isPaid ? "Amount received" : "Amount due"}</strong><span style="font-size:10px;color:var(--muted)">Rent payment</span></span><strong>${formatNaira(p[3])}</strong></div>
           </div>
         </div>
-        <div class="modal-footer"><button class="secondary-btn" onclick="closeReceipt()">Close</button>${isPaid ? `<button class="secondary-btn" onclick="sendReceipt(${index})">Send receipt</button>` : ""}<button class="secondary-btn" onclick="window.print()">Print</button>${isPaid ? `<button class="primary-btn" onclick="downloadReceipt(${index})">Download receipt</button>` : ""}</div>`;
+        <div class="modal-footer"><button class="secondary-btn" onclick="closeReceipt()">Close</button>${isPaid ? `<button class="secondary-btn" onclick="sendReceipt(${index})">Send receipt</button>` : ""}${whatsappAction}<button class="secondary-btn" onclick="window.print()">Print</button>${isPaid ? `<button class="primary-btn" onclick="downloadReceipt(${index})">Download receipt</button>` : ""}</div>`;
     }
     function closeReceipt() { document.getElementById("receiptBackdrop").classList.remove("open"); }
     function sendReceipt(index) {
       const p = payments[index];
       const tenant = tenants.find(t => t[0] === p[0]);
       const subject = encodeURIComponent("Rent payment receipt");
-      const body = encodeURIComponent(`Dear ${p[0]},\n\nYour payment of ${formatNaira(p[3])} for ${p[1]} has been received.\n\nPaid via ${p[4]} on ${formatDateDisplay(p[2])}.\n\nClasten Homes`);
+      const body = encodeURIComponent(`Dear ${p[0]},\n\nYour payment of ${formatNaira(p[3])} for ${p[1]} has been received.\n\nPaid via ${p[4]} on ${formatDateDisplay(p[2])}.${p[6] ? `\nPaystack reference: ${p[6]}` : ""}\n\nClasten Homes`);
       const email = tenant && tenant[1] ? tenant[1] : "";
       window.location.href = `mailto:${email}?subject=${subject}&body=${body}`;
     }

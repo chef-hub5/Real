@@ -1,7 +1,7 @@
 const DEFAULT_APP_ORIGIN = "http://127.0.0.1:5500";
 const GOOGLE_OAUTH_CLIENT_ID = "983238105938-e300tikb2smegq24cfr61obi11oehss3.apps.googleusercontent.com";
 const SESSION_DAYS = 30;
-const FREE_TRIAL_DAYS = 14;
+const FREE_TRIAL_DAYS = 7;
 const PASSWORD_HASH_ROUNDS = 100000;
 const EMAIL_VERIFICATION_TTL_MS = 10 * 60 * 1000;
 const EMAIL_VERIFICATION_RESEND_MS = 60 * 1000;
@@ -21,6 +21,15 @@ const PAYSTACK_TRANSACTION_HEADERS = [
   "reference", "accountId", "plan", "billingInterval", "amountKobo",
   "currency", "status", "createdAt", "paidAt"
 ];
+const TENANT_PAYSTACK_TRANSACTION_HEADERS = [
+  "reference", "accountId", "tenantEmail", "tenantName", "property",
+  "dueDate", "amountKobo", "status", "createdAt", "paidAt"
+];
+const RENT_TRANSFER_REVIEW_HEADERS = [
+  "reviewId", "tenantEmail", "tenantName", "property", "dueDate", "amount",
+  "transferDate", "bankReference", "receiptFileUrl", "status", "submittedAt",
+  "reviewedAt", "reviewNote"
+];
 const PLAN_NAMES = {
   starter: "Starter",
   growth: "Growth",
@@ -28,18 +37,18 @@ const PLAN_NAMES = {
 };
 const DEFAULT_PLAN_LIMITS = {
   starter: {
-    landlord: { properties: 5, units: 50 },
-    property_agent: { properties: 5, units: 50 },
+    landlord: { properties: 3, units: 120 },
+    property_agent: { properties: 3, units: 120 },
     real_estate_agent: { listings: 25, leads: 100 }
   },
   growth: {
-    landlord: { properties: 25, units: 250 },
-    property_agent: { properties: 25, units: 250 },
+    landlord: { properties: 30, units: null },
+    property_agent: { properties: 30, units: null },
     real_estate_agent: { listings: 100, leads: 500 }
   },
   portfolio: {
-    landlord: { properties: null, units: null },
-    property_agent: { properties: null, units: null },
+    landlord: { properties: 100, units: null },
+    property_agent: { properties: 100, units: null },
     real_estate_agent: { listings: null, leads: null }
   }
 };
@@ -87,6 +96,29 @@ function configuredPrice_(properties, key) {
   return amount;
 }
 
+function configuredDiscountPercent_(properties, key) {
+  const configured = properties.getProperty(key);
+  if (configured === null || String(configured).trim() === "") return 0;
+  const percent = Number(configured);
+  if (!Number.isFinite(percent) || percent < 0 || percent >= 100 ||
+      Math.abs(percent * 100 - Math.round(percent * 100)) > 0.000001) {
+    throw new Error(key + " must be a percentage from 0 up to 99.99, with at most two decimal places.");
+  }
+  return percent;
+}
+
+function discountedPlanAmountKobo_(priceNaira, discountPercent, key) {
+  const baseAmountKobo = priceNaira * 100;
+  if (!Number.isSafeInteger(baseAmountKobo)) {
+    throw new Error("The configured plan price is too large for Paystack.");
+  }
+  const amountKobo = Math.round(baseAmountKobo * (100 - discountPercent) / 100);
+  if (!Number.isSafeInteger(amountKobo) || amountKobo <= 0) {
+    throw new Error(key + " produces an invalid Paystack amount.");
+  }
+  return amountKobo;
+}
+
 function configuredPlanLimit_(properties, key, defaultValue) {
   const configured = properties.getProperty(key);
   if (configured === null || String(configured).trim() === "") return defaultValue;
@@ -107,9 +139,9 @@ function configuredPlanLimits_(properties, planKey) {
     Object.keys(defaults[accountType]).forEach(function(metric) {
       const propertyKey = "KEYFLOW_PLAN_" + planKey.toUpperCase() + "_" +
         accountType.toUpperCase() + "_" + metric.toUpperCase();
-      limits[accountType][metric] = configuredPlanLimit_(
-        properties, propertyKey, defaults[accountType][metric]
-      );
+      limits[accountType][metric] = metric === "properties"
+        ? defaults[accountType][metric]
+        : configuredPlanLimit_(properties, propertyKey, defaults[accountType][metric]);
     });
   });
   return limits;
@@ -120,10 +152,26 @@ function configuredPlans_() {
   const plans = {};
   Object.keys(PLAN_NAMES).forEach(function(key) {
     const prefix = "KEYFLOW_PLAN_" + key.toUpperCase() + "_";
+    const monthlyPrice = configuredPrice_(properties, prefix + "MONTHLY_PRICE");
+    const yearlyPrice = configuredPrice_(properties, prefix + "YEARLY_PRICE");
+    const monthlyDiscountPercent = configuredDiscountPercent_(
+      properties, prefix + "MONTHLY_DISCOUNT_PERCENT"
+    );
+    const yearlyDiscountPercent = configuredDiscountPercent_(
+      properties, prefix + "YEARLY_DISCOUNT_PERCENT"
+    );
     plans[key] = {
       name: PLAN_NAMES[key],
-      monthlyPrice: configuredPrice_(properties, prefix + "MONTHLY_PRICE"),
-      yearlyPrice: configuredPrice_(properties, prefix + "YEARLY_PRICE"),
+      monthlyPrice: monthlyPrice,
+      yearlyPrice: yearlyPrice,
+      monthlyDiscountPercent: monthlyDiscountPercent,
+      yearlyDiscountPercent: yearlyDiscountPercent,
+      monthlyAmountKobo: discountedPlanAmountKobo_(
+        monthlyPrice, monthlyDiscountPercent, prefix + "MONTHLY_DISCOUNT_PERCENT"
+      ),
+      yearlyAmountKobo: discountedPlanAmountKobo_(
+        yearlyPrice, yearlyDiscountPercent, prefix + "YEARLY_DISCOUNT_PERCENT"
+      ),
       limits: configuredPlanLimits_(properties, key)
     };
   });
@@ -139,6 +187,67 @@ function configuredPaystackSecret_() {
   return secret;
 }
 
+function accountPaystackSecretPropertyKey_(accountId) {
+  const normalizedId = String(accountId || "").trim();
+  if (!/^[a-f0-9-]{36}$/i.test(normalizedId)) {
+    throw new Error("The account could not be matched to a Paystack connection.");
+  }
+  return "KEYFLOW_PAYSTACK_SECRET_" + normalizedId.replace(/-/g, "").toUpperCase();
+}
+
+function accountPaystackSecretStatus_(accountId) {
+  const secret = scriptProperties_().getProperty(accountPaystackSecretPropertyKey_(accountId));
+  return {
+    connected: Boolean(secret),
+    last4: secret ? secret.slice(-4) : ""
+  };
+}
+
+function configuredAccountPaystackSecret_(accountId) {
+  const secret = scriptProperties_().getProperty(accountPaystackSecretPropertyKey_(accountId));
+  if (!secret) throw new Error("The landlord has not connected a Paystack secret key yet.");
+  return secret;
+}
+
+function loadPaystackSecretStatus_(data) {
+  const session = verifySession_(data);
+  if (session.user.accountType !== "landlord") {
+    throw new Error("Paystack rent payments can only be configured in a Landlord workspace.");
+  }
+  return { ok: true, status: accountPaystackSecretStatus_(session.user.id) };
+}
+
+function loadPaystackWebhookUrl_(data) {
+  const session = verifySession_(data);
+  if (session.user.accountType !== "landlord") {
+    throw new Error("The rent payment webhook is only available in a Landlord workspace.");
+  }
+  configuredAccountPaystackSecret_(session.user.id);
+  const serviceUrl = ScriptApp.getService().getUrl();
+  if (!serviceUrl) throw new Error("Deploy this Apps Script as a web app before configuring its Paystack webhook.");
+  return {
+    ok: true,
+    webhookUrl: serviceUrl + "?clastenRentAccount=" + encodeURIComponent(session.user.id) +
+      "&clastenRentWebhook=" + encodeURIComponent(tenantRentWebhookToken_(session.user.id))
+  };
+}
+
+function savePaystackSecret_(data) {
+  const session = verifySession_(data);
+  requireWorkspaceWriteAccess_(session);
+  if (session.user.accountType !== "landlord") {
+    throw new Error("Paystack rent payments can only be configured in a Landlord workspace.");
+  }
+  const secret = String(data.secretKey || "").trim();
+  if (secret.length > 200 || !/^sk_(test|live)_[A-Za-z0-9_-]{4,}$/.test(secret)) {
+    throw new Error("Enter a valid Paystack secret key beginning with sk_test_ or sk_live_.");
+  }
+
+  paystackApiRequestWithSecret_(secret, "/balance", "get", null);
+  scriptProperties_().setProperty(accountPaystackSecretPropertyKey_(session.user.id), secret);
+  return { ok: true, status: accountPaystackSecretStatus_(session.user.id) };
+}
+
 function publicConfig_() {
   return { ok: true, plans: configuredPlans_() };
 }
@@ -149,6 +258,13 @@ function doGet() {
 
 function doPost(e) {
   const data = e && e.parameter ? e.parameter : {};
+  if (data.clastenRentWebhook && data.clastenRentAccount) {
+    const result = handleTenantRentPaystackWebhook_(
+      e, String(data.clastenRentAccount), String(data.clastenRentWebhook)
+    );
+    return ContentService.createTextOutput(JSON.stringify(result))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
   const nonce = data.nonce || "";
   let responseOrigin = DEFAULT_APP_ORIGIN;
   try {
@@ -179,8 +295,20 @@ function routeRequest_(data) {
       return initializePaystackPayment_(data);
     case "verifyPaystackPayment":
       return verifyPaystackPayment_(data);
+    case "initializeTenantRentPayment":
+      return initializeTenantRentPayment_(data);
+    case "verifyTenantRentPayment":
+      return verifyTenantRentPayment_(data);
+    case "loadPaystackSecretStatus":
+      return loadPaystackSecretStatus_(data);
+    case "loadPaystackWebhookUrl":
+      return loadPaystackWebhookUrl_(data);
+    case "savePaystackSecret":
+      return savePaystackSecret_(data);
     case "loadWorkspace":
       return loadWorkspace_(data);
+    case "saveLandlordBankTransferDetails":
+      return saveLandlordBankTransferDetails_(data);
     case "uploadDocument":
       return uploadWorkspaceDocument_(data);
     case "uploadPropertyImage":
@@ -195,6 +323,10 @@ function routeRequest_(data) {
       return revokeTenantPortalLink_(data);
     case "loadTenantPortal":
       return loadTenantPortal_(data);
+    case "submitTenantBankTransfer":
+      return submitTenantBankTransfer_(data);
+    case "reviewTenantBankTransfer":
+      return reviewTenantBankTransfer_(data);
     case "loadTenantMaintenance":
       return loadTenantMaintenance_(data);
     case "loadMaintenanceNotifications":
@@ -214,6 +346,70 @@ function routeRequest_(data) {
     default:
       throw new Error("Unsupported request.");
   }
+}
+
+function tenantRentWebhookPropertyKey_(accountId) {
+  const normalizedId = String(accountId || "").trim();
+  if (!/^[a-f0-9-]{36}$/i.test(normalizedId)) {
+    throw new Error("The landlord account could not be matched to a webhook.");
+  }
+  return "CLASTEN_TENANT_RENT_WEBHOOK_TOKEN_" +
+    normalizedId.replace(/-/g, "").toUpperCase();
+}
+
+function tenantRentWebhookToken_(accountId) {
+  const properties = scriptProperties_();
+  const propertyKey = tenantRentWebhookPropertyKey_(accountId);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    let token = properties.getProperty(propertyKey);
+    if (!token) {
+      token = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "");
+      properties.setProperty(propertyKey, token);
+    }
+    return token;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function secretEquals_(actual, expected) {
+  if (actual.length !== expected.length) return false;
+  let difference = 0;
+  for (let index = 0; index < actual.length; index++) {
+    difference |= actual.charCodeAt(index) ^ expected.charCodeAt(index);
+  }
+  return difference === 0;
+}
+
+function handleTenantRentPaystackWebhook_(event, accountId, token) {
+  if (!secretEquals_(token, tenantRentWebhookToken_(accountId))) {
+    throw new Error("Webhook authorization failed.");
+  }
+  let payload;
+  try {
+    payload = JSON.parse(String(event && event.postData && event.postData.contents || ""));
+  } catch (_) {
+    throw new Error("Webhook payload is invalid.");
+  }
+  if (String(payload.event || "") !== "charge.success") {
+    return { ok: true, ignored: true };
+  }
+  const reference = String(payload.data && payload.data.reference || "").trim();
+  if (!/^clasten-rent-[A-Za-z0-9_-]{10,100}$/.test(reference)) {
+    return { ok: true, ignored: true };
+  }
+  const transaction = tenantPaystackTransactionByReference_(reference);
+  if (!transaction || String(transaction.row[1] || "") !== accountId) {
+    return { ok: true, ignored: true };
+  }
+  verifyTenantRentPaymentForAccount_(
+    String(transaction.row[1] || ""),
+    String(transaction.row[2] || "").trim().toLowerCase(),
+    reference
+  );
+  return { ok: true, received: true };
 }
 
 function bridgeResponse_(nonce, result, origin) {
@@ -266,6 +462,10 @@ function sessionsSheet_() {
 
 function paystackTransactionsSheet_() {
   return sheetWithHeaders_("PaystackTransactions", PAYSTACK_TRANSACTION_HEADERS);
+}
+
+function tenantPaystackTransactionsSheet_() {
+  return sheetWithHeaders_("TenantPaystackTransactions", TENANT_PAYSTACK_TRANSACTION_HEADERS);
 }
 
 function findUser_(predicate) {
@@ -797,7 +997,10 @@ function deleteAccount_(data) {
     }
     deleteAccountRows_(sessionsSheet_(), session.user.id, 2);
     deleteAccountRows_(paystackTransactionsSheet_(), session.user.id, 2);
+    deleteAccountRows_(tenantPaystackTransactionsSheet_(), session.user.id, 2);
     scriptProperties_().deleteProperty(emailVerificationPropertyKey_(user.row[4]));
+    scriptProperties_().deleteProperty(accountPaystackSecretPropertyKey_(session.user.id));
+    scriptProperties_().deleteProperty(tenantRentWebhookPropertyKey_(session.user.id));
     user.sheet.deleteRow(user.rowNumber);
     return { ok: true, deleted: true };
   } finally {
@@ -822,6 +1025,16 @@ function workspaceSheet_(spreadsheet, name, headers) {
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
   } else {
     const currentHeaders = sheet.getRange(1, 1, 1, width).getValues()[0];
+    const rentHeaderMigration = {
+      Properties: { index: 4, previous: "Monthly rent (NGN)", current: "Annual rent (NGN)" },
+      Tenants: { index: 6, previous: "Rent (NGN)", current: "Annual rent (NGN)" },
+      Leases: { index: 4, previous: "Rent (NGN)", current: "Annual rent (NGN)" }
+    }[name];
+    if (rentHeaderMigration &&
+        currentHeaders[rentHeaderMigration.index] === rentHeaderMigration.previous &&
+        headers[rentHeaderMigration.index] === rentHeaderMigration.current) {
+      currentHeaders[rentHeaderMigration.index] = rentHeaderMigration.current;
+    }
     headers.forEach(function(header, index) {
       if (!currentHeaders[index]) currentHeaders[index] = header;
     });
@@ -845,9 +1058,26 @@ function workspaceSheetRows_(spreadsheet, name, headers) {
 function workspaceCellValue_(value) {
   if (value === null || value === undefined) return "";
   if (typeof value === "number" || typeof value === "boolean") return value;
+  if (value instanceof Date) return value;
   const text = String(value);
   if (text.length > 49000) throw new Error("A workspace field exceeds the Google Sheets cell size limit.");
   return /^[=+\-@]/.test(text) ? "'" + text : text;
+}
+
+function workspaceDateCellValue_(value, spreadsheet) {
+  if (value === null || value === undefined || value === "") return "";
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return workspaceCellValue_(value);
+  }
+  const text = value instanceof Date ? "" : String(value).trim();
+  if (!(value instanceof Date) &&
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/.test(text)) {
+    return workspaceCellValue_(value);
+  }
+  const date = value instanceof Date ? value : new Date(text);
+  if (isNaN(date.getTime())) return workspaceCellValue_(value);
+  const timezone = spreadsheet.getSpreadsheetTimeZone() || Session.getScriptTimeZone();
+  return workspaceCellValue_(Utilities.formatDate(date, timezone, "yyyy-MM-dd"));
 }
 
 function formatWorkspaceDate_(value) {
@@ -874,8 +1104,27 @@ function writeWorkspaceSheet_(spreadsheet, name, headers, rows) {
   const sheet = workspaceSheet_(spreadsheet, name, headers);
   const lastRow = sheet.getLastRow();
   const width = Math.max(sheet.getLastColumn(), headers.length);
+  const dateColumns = {
+    Tenants: [8],
+    Leases: [2, 3],
+    Payments: [0],
+    Maintenance: [5],
+    Documents: [3],
+    Inspections: [2],
+    Viewings: [2],
+    Deals: [5]
+  }[name] || [];
+  const normalizedRows = rows.map(function(row) {
+    return row.map(function(value, index) {
+      return dateColumns.indexOf(index) === -1
+        ? value
+        : workspaceDateCellValue_(value, spreadsheet);
+    });
+  });
   if (lastRow > 1) sheet.getRange(2, 1, lastRow - 1, width).clearContent();
-  if (rows.length) sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
+  if (normalizedRows.length) {
+    sheet.getRange(2, 1, normalizedRows.length, headers.length).setValues(normalizedRows);
+  }
 }
 
 function workspaceDocuments_(spreadsheet) {
@@ -890,9 +1139,35 @@ function workspaceDocuments_(spreadsheet) {
   });
 }
 
+function workspaceSettingKey_(value) {
+  const key = String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const aliases = {
+    business: "business",
+    owner: "owner",
+    email: "email",
+    phone: "phone",
+    address: "address",
+    bankname: "bankName",
+    bankaccountname: "bankAccountName",
+    accountname: "bankAccountName",
+    bankaccountnumber: "bankAccountNumber",
+    accountnumber: "bankAccountNumber"
+  };
+  return aliases[key] || "";
+}
+
+function readRentTransferReviews_(spreadsheet) {
+  const sheet = spreadsheet.getSheetByName("RentTransferReviews");
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, RENT_TRANSFER_REVIEW_HEADERS.length)
+    .getValues()
+    .filter(function(row) { return row.some(function(value) { return value !== "" && value !== null; }); })
+    .map(function(row) { return row.slice(0, RENT_TRANSFER_REVIEW_HEADERS.length); });
+}
+
 function readWorkspace_(spreadsheet, includePropertyAgentData) {
   const properties = workspaceSheetRows_(spreadsheet, "Properties", [
-    "Property name", "Address", "Units", "Occupied units", "Monthly rent (NGN)", "Image URL", "Notes"
+    "Property name", "Address", "Units", "Occupied units", "Annual rent (NGN)", "Image URL", "Notes"
   ]).map(function(row) {
     return {
       name: row[0] || "",
@@ -905,19 +1180,22 @@ function readWorkspace_(spreadsheet, includePropertyAgentData) {
     };
   });
   const tenants = workspaceSheetRows_(spreadsheet, "Tenants", [
-    "Tenant name", "Email", "Phone", "Property", "Unit", "Lease status", "Rent (NGN)", "Notes", "Next payment date"
+    "Tenant name", "Email", "Phone", "Property", "Unit", "Lease status", "Annual rent (NGN)", "Notes", "Next payment date"
   ]).map(function(row) {
     return [row[0] || "", row[1] || "", row[3] || "", row[4] || "", row[5] || "", row[6] || "", row[8] || "", row[2] || ""];
   });
   const leases = workspaceSheetRows_(spreadsheet, "Leases", [
-    "Tenant", "Property", "Start date", "End date", "Rent (NGN)", "Deposit (NGN)", "Status"
+    "Tenant", "Property", "Start date", "End date", "Annual rent (NGN)", "Deposit (NGN)", "Status"
   ]).map(function(row) {
     return [row[0] || "", row[1] || "", row[2] || "", row[3] || "", row[4] || "", row[6] || ""];
   });
   const payments = workspaceSheetRows_(spreadsheet, "Payments", [
     "Date", "Tenant", "Property", "Amount (NGN)", "Method", "Status", "Reference"
   ]).map(function(row) {
-    return [row[1] || "", row[2] || "", row[0] || "", row[3] || "", row[4] || "", row[5] || ""];
+    return [
+      row[1] || "", row[2] || "", row[0] || "", row[3] || "",
+      row[4] || "", row[5] || "", row[6] || ""
+    ];
   });
   const maintenance = workspaceSheetRows_(spreadsheet, "Maintenance", [
     "Request", "Property", "Priority", "Tenant", "Status", "Submitted", "Details"
@@ -937,7 +1215,11 @@ function readWorkspace_(spreadsheet, includePropertyAgentData) {
     : [];
   const settings = {};
   workspaceSheetRows_(spreadsheet, "Settings", ["Setting", "Value"]).forEach(function(row) {
-    if (row[0]) settings[String(row[0])] = row[1] == null ? "" : row[1];
+    const key = workspaceSettingKey_(row[0]);
+    const value = row[1] == null ? "" : row[1];
+    if (key && (value !== "" || !Object.prototype.hasOwnProperty.call(settings, key))) {
+      settings[key] = value;
+    }
   });
   return {
     properties: properties,
@@ -948,7 +1230,8 @@ function readWorkspace_(spreadsheet, includePropertyAgentData) {
     documents: documents,
     clients: clients,
     inspections: inspections,
-    settings: settings
+    settings: settings,
+    rentTransferReviews: readRentTransferReviews_(spreadsheet)
   };
 }
 
@@ -992,7 +1275,10 @@ function readRealEstateWorkspace_(spreadsheet) {
   });
   const settings = {};
   workspaceSheetRows_(spreadsheet, "Settings", ["Setting", "Value"]).forEach(function(row) {
-    if (row[0]) settings[String(row[0])] = row[1] == null ? "" : row[1];
+    const key = String(row[0] || "");
+    if (["business", "owner", "email", "phone", "address"].indexOf(key) !== -1) {
+      settings[key] = row[1] == null ? "" : row[1];
+    }
   });
   workspace.settings = settings;
   return workspace;
@@ -1032,6 +1318,12 @@ function loadWorkspace_(data) {
   const workspace = session.user.accountType === "real_estate_agent"
     ? readRealEstateWorkspace_(spreadsheet)
     : readWorkspace_(spreadsheet, session.user.accountType === "property_agent");
+  if (session.user.accountType !== "landlord") {
+    delete workspace.settings.bankName;
+    delete workspace.settings.bankAccountName;
+    delete workspace.settings.bankAccountNumber;
+    workspace.rentTransferReviews = [];
+  }
   const dataKeys = session.user.accountType === "real_estate_agent"
     ? ["listings", "clients", "leads", "viewings", "deals"]
     : session.user.accountType === "property_agent"
@@ -1264,18 +1556,646 @@ function tenantPortalWorkspace_(link) {
   }).length !== 1) {
     throw new Error("This tenant portal is unavailable. Ask your landlord to check the tenant profile.");
   }
+  const bankTransferDetails = {
+    bankName: String(workspace.settings.bankName || "").trim(),
+    accountName: String(workspace.settings.bankAccountName || "").trim(),
+    accountNumber: String(workspace.settings.bankAccountNumber || "").trim()
+  };
+  const hasBankTransferDetails = bankTransferDetails.bankName ||
+    bankTransferDetails.accountName || bankTransferDetails.accountNumber;
   return {
     tenant: tenant,
     payments: workspace.payments.filter(function(payment) {
       return String(payment[0] || "") === String(tenant[0] || "");
     }).slice(-1000),
+    rentPaymentsEnabled: Boolean(scriptProperties_().getProperty(
+      accountPaystackSecretPropertyKey_(link.accountId)
+    )),
     documents: workspace.documents.filter(function(document) {
       return String(document[6] || "").trim().toLowerCase() === link.tenantEmail;
     }).slice(-500),
+    bankTransferDetails: hasBankTransferDetails ? bankTransferDetails : null,
+    rentTransferReviews: workspace.rentTransferReviews.filter(function(review) {
+      return String(review[1] || "").trim().toLowerCase() === link.tenantEmail;
+    }).slice(-100).map(function(review) {
+      const tenantReview = review.slice();
+      tenantReview[8] = "";
+      return tenantReview;
+    }),
     maintenance: workspace.maintenance.filter(function(request) {
       return String(request[3] || "") === String(tenant[0] || "");
     }).slice(-500)
   };
+}
+
+function validRentTransferDate_(value) {
+  const text = String(value || "").trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) return false;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return date.getUTCFullYear() === Number(match[1]) &&
+    date.getUTCMonth() === Number(match[2]) - 1 &&
+    date.getUTCDate() === Number(match[3]);
+}
+
+function rentTransferReviewSheet_(spreadsheet) {
+  return workspaceSheet_(spreadsheet, "RentTransferReviews", RENT_TRANSFER_REVIEW_HEADERS);
+}
+
+function storeTenantRentTransferReceipt_(link, data) {
+  const fileName = String(data.fileName || "").replace(/[\\/\u0000-\u001f]/g, "_").trim();
+  const mimeType = workspaceUploadMimeType_(fileName, data.mimeType);
+  const encoded = String(data.fileData || "");
+  const maxEncodedLength = Math.ceil(MAX_DOCUMENT_UPLOAD_BYTES / 3) * 4;
+  if (!fileName || fileName.length > 255) {
+    throw new Error("Choose a receipt with a valid file name.");
+  }
+  if (!/^(image\/(jpeg|png)|application\/pdf)$/.test(mimeType)) {
+    throw new Error("Upload the bank receipt as a JPEG, PNG, or PDF.");
+  }
+  if (!encoded || encoded.length > maxEncodedLength || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
+    throw new Error("The receipt is empty, invalid, or larger than 5 MB.");
+  }
+  let bytes;
+  try { bytes = Utilities.base64Decode(encoded); }
+  catch (_) { throw new Error("The receipt could not be decoded."); }
+  if (!bytes.length || bytes.length > MAX_DOCUMENT_UPLOAD_BYTES) {
+    throw new Error("The receipt is empty or larger than 5 MB.");
+  }
+  const validBytes = mimeType === "application/pdf"
+    ? String.fromCharCode.apply(null, bytes.slice(0, 5)) === "%PDF-"
+    : workspaceImageBytesMatchMimeType_(bytes, mimeType);
+  if (!validBytes) throw new Error("The receipt contents do not match the selected file type.");
+  const landlord = userById_(link.accountId);
+  const landlordEmail = String(landlord && landlord.row[4] || "").trim().toLowerCase();
+  if (!landlordEmail) throw new Error("The landlord account email could not be verified.");
+
+  const properties = scriptProperties_();
+  const folderKey = "KEYFLOW_DOCUMENTS_FOLDER_" + link.accountId;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  let folder;
+  try {
+    const existingFolderId = properties.getProperty(folderKey);
+    folder = existingFolderId
+      ? DriveApp.getFolderById(existingFolderId)
+      : DriveApp.createFolder("Clasten Homes documents - " + link.accountId);
+    if (!existingFolderId) properties.setProperty(folderKey, folder.getId());
+  } finally {
+    lock.releaseLock();
+  }
+
+  const file = folder.createFile(Utilities.newBlob(bytes, mimeType, fileName));
+  const ownerEmail = String(Session.getEffectiveUser().getEmail() || "").trim().toLowerCase();
+  if (landlordEmail !== ownerEmail) {
+    try { file.addViewer(landlordEmail); }
+    catch (error) {
+      file.setTrashed(true);
+      throw new Error("The receipt was uploaded but could not be shared with the landlord: " +
+        (error.message || "check the landlord's Google Drive access."));
+    }
+  }
+  return file;
+}
+
+function submitTenantBankTransfer_(data) {
+  const link = verifyTenantPortalToken_(data.token);
+  const transferDate = String(data.transferDate || "").trim();
+  const bankReference = String(data.bankReference || "").trim().slice(0, 120);
+  const amount = Number(data.amount);
+  if (!Number.isFinite(amount) || amount <= 0 ||
+      !Number.isSafeInteger(Math.round(amount * 100)) ||
+      Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001) {
+    throw new Error("Enter a valid amount paid.");
+  }
+  if (!validRentTransferDate_(transferDate)) throw new Error("Enter a valid transfer date.");
+  if (/[\r\n]/.test(String(data.bankReference || ""))) {
+    throw new Error("The transfer reference is invalid.");
+  }
+  const spreadsheet = workspaceSpreadsheet_(link.accountId);
+  const initialWorkspace = readWorkspace_(spreadsheet);
+  const matchingTenants = initialWorkspace.tenants.filter(function(tenant) {
+    return String(tenant[1] || "").trim().toLowerCase() === link.tenantEmail;
+  });
+  if (matchingTenants.length !== 1) throw new Error("This tenant profile is unavailable.");
+  const initialTenant = matchingTenants[0];
+  const settings = initialWorkspace.settings;
+  if (!settings.bankName || !settings.bankAccountName || !settings.bankAccountNumber) {
+    throw new Error("The landlord has not added bank transfer details yet.");
+  }
+  const property = String(initialTenant[2] || "").trim();
+  const dueDate = tenantPaymentDateKey_(initialTenant[6]);
+  const rentAmount = Number(initialTenant[5]);
+  if (!property || !validRentTransferDate_(dueDate) ||
+      !Number.isFinite(rentAmount) || rentAmount <= 0 ||
+      Math.round(rentAmount * 100) !== Number((rentAmount * 100).toFixed(0))) {
+    throw new Error("Your landlord needs to complete your rent and next payment details.");
+  }
+  const file = storeTenantRentTransferReceipt_(link, data);
+  const lock = LockService.getScriptLock();
+  let lockAcquired = false;
+  try {
+    lock.waitLock(10000);
+    lockAcquired = true;
+    const workspace = readWorkspace_(spreadsheet);
+    const tenants = workspace.tenants.filter(function(tenant) {
+      return String(tenant[1] || "").trim().toLowerCase() === link.tenantEmail;
+    });
+    if (tenants.length !== 1 ||
+        String(tenants[0][0] || "") !== String(initialTenant[0] || "") ||
+        String(tenants[0][2] || "").trim() !== property ||
+        tenantPaymentDateKey_(tenants[0][6]) !== dueDate) {
+      throw new Error("Your rent details changed while the receipt was uploading. Reload the tenant portal and try again.");
+    }
+    const reviewSheet = rentTransferReviewSheet_(spreadsheet);
+    const reviews = readRentTransferReviews_(spreadsheet);
+    const installmentReviews = reviews.filter(function(review) {
+      return String(review[1] || "").trim().toLowerCase() === link.tenantEmail &&
+        String(review[3] || "") === property &&
+        tenantPaymentDateKey_(review[4]) === dueDate;
+    });
+    const approvedAmount = installmentReviews.filter(function(review) {
+      return String(review[9] || "").toLowerCase() === "approved";
+    }).reduce(function(sum, review) { return sum + Number(review[5] || 0); }, 0);
+    const pendingAmount = installmentReviews.filter(function(review) {
+      return String(review[9] || "").toLowerCase() === "pending review";
+    }).reduce(function(sum, review) { return sum + Number(review[5] || 0); }, 0);
+    const remaining = rentAmount - approvedAmount - pendingAmount;
+    if (remaining <= 0 || amount > remaining + 0.005) {
+      throw new Error("This receipt amount is greater than the remaining rent balance.");
+    }
+    const paymentSheet = workspaceSheet_(spreadsheet, "Payments", [
+      "Date", "Tenant", "Property", "Amount (NGN)", "Method", "Status", "Reference"
+    ]);
+    const paymentRows = workspace.payments.filter(function(payment) {
+      return String(payment[0] || "") === String(tenants[0][0] || "") &&
+        String(payment[1] || "") === property &&
+        tenantPaymentDateKey_(payment[2]) === dueDate;
+    });
+    if (paymentRows.length > 1 ||
+        (paymentRows.length === 1 && String(paymentRows[0][5] || "").toLowerCase() === "paid")) {
+      throw new Error("This rent installment is already paid or has duplicate records.");
+    }
+    if (paymentRows.length === 1 && String(paymentRows[0][6] || "").trim()) {
+      throw new Error("An online rent checkout is already in progress for this installment.");
+    }
+    if (paymentRows.length === 0) {
+      paymentSheet.appendRow([
+        dueDate, tenants[0][0], property, rentAmount, "Bank transfer", "Pending review", ""
+      ]);
+    } else {
+      const sheetRows = paymentSheet.getRange(2, 1, paymentSheet.getLastRow() - 1, 7).getValues();
+      const rowIndex = sheetRows.findIndex(function(row) {
+        return String(row[1] || "") === String(tenants[0][0] || "") &&
+          String(row[2] || "") === property &&
+          tenantPaymentDateKey_(row[0]) === dueDate;
+      });
+      if (rowIndex < 0) throw new Error("The rent record could not be located.");
+      paymentSheet.getRange(rowIndex + 2, 5, 1, 2).setValues([["Bank transfer", "Pending review"]]);
+    }
+    const reviewId = Utilities.getUuid();
+    const reviewRow = [
+      reviewId, link.tenantEmail, String(tenants[0][0] || ""), property, dueDate,
+      amount, transferDate, bankReference, file.getUrl(), "Pending review", new Date(), "", ""
+    ];
+    reviewSheet.appendRow(reviewRow);
+    return { ok: true, review: reviewRow.map(function(value, index) {
+      return index === 8 ? "" : value;
+    }) };
+  } catch (error) {
+    file.setTrashed(true);
+    throw error;
+  } finally {
+    if (lockAcquired) lock.releaseLock();
+  }
+}
+
+function reviewTenantBankTransfer_(data) {
+  const session = requireLandlordSession_(data);
+  const reviewId = String(data.reviewId || "").trim();
+  const decision = String(data.decision || "").trim().toLowerCase();
+  const reviewNote = String(data.reviewNote || "").trim().slice(0, 500);
+  if (!/^[a-f0-9-]{36}$/i.test(reviewId) || !["approve", "reject"].includes(decision)) {
+    throw new Error("Choose a valid bank transfer review action.");
+  }
+  if (decision === "reject" && !reviewNote) {
+    throw new Error("Enter a reason before marking this receipt incomplete.");
+  }
+  const spreadsheet = workspaceSpreadsheet_(session.user.id);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sheet = rentTransferReviewSheet_(spreadsheet);
+    const reviews = readRentTransferReviews_(spreadsheet);
+    const reviewIndex = reviews.findIndex(function(review) { return String(review[0]) === reviewId; });
+    if (reviewIndex < 0) throw new Error("This bank transfer receipt could not be found.");
+    const review = reviews[reviewIndex];
+    if (String(review[9] || "").toLowerCase() !== "pending review") {
+      throw new Error("This receipt has already been reviewed.");
+    }
+    const workspace = readWorkspace_(spreadsheet);
+    const tenant = workspace.tenants.find(function(record) {
+      return String(record[1] || "").trim().toLowerCase() === String(review[1] || "").toLowerCase();
+    });
+    if (!tenant) throw new Error("The tenant profile for this receipt could not be found.");
+    const paymentSheet = workspaceSheet_(spreadsheet, "Payments", [
+      "Date", "Tenant", "Property", "Amount (NGN)", "Method", "Status", "Reference"
+    ]);
+    const ledgerRows = paymentSheet.getLastRow() < 2
+      ? []
+      : paymentSheet.getRange(2, 1, paymentSheet.getLastRow() - 1, 7).getValues();
+    const matches = ledgerRows.map(function(row, index) {
+      return { row: row, rowNumber: index + 2 };
+    }).filter(function(item) {
+      return String(item.row[1] || "") === String(review[2] || "") &&
+        String(item.row[2] || "") === String(review[3] || "") &&
+        tenantPaymentDateKey_(item.row[0]) === tenantPaymentDateKey_(review[4]);
+    });
+    if (matches.length !== 1) throw new Error("The rent installment could not be matched uniquely.");
+    const payment = matches[0];
+    if (String(payment.row[5] || "").toLowerCase() === "paid" &&
+        String(payment.row[4] || "").toLowerCase() !== "bank transfer") {
+      throw new Error("This rent installment has already been paid through another method.");
+    }
+    const installmentReviews = reviews.filter(function(item) {
+      return String(item[1] || "").trim().toLowerCase() === String(review[1] || "").toLowerCase() &&
+        String(item[3] || "") === String(review[3] || "") &&
+        tenantPaymentDateKey_(item[4]) === tenantPaymentDateKey_(review[4]);
+    });
+    const approvedAmount = installmentReviews.filter(function(item) {
+      return String(item[9] || "").toLowerCase() === "approved";
+    }).reduce(function(sum, item) { return sum + Number(item[5] || 0); }, 0);
+    const installmentAmount = Number(payment.row[3]);
+    if (decision === "approve" && approvedAmount + Number(review[5]) > installmentAmount + 0.005) {
+      throw new Error("Approving this receipt would exceed the annual rent amount.");
+    }
+    review[9] = decision === "approve" ? "Approved" : "Incomplete";
+    review[11] = new Date();
+    review[12] = reviewNote;
+    const physicalRow = reviewIndex + 2;
+    sheet.getRange(physicalRow, 1, 1, RENT_TRANSFER_REVIEW_HEADERS.length).setValues([review]);
+
+    const totalApproved = approvedAmount + (decision === "approve" ? Number(review[5]) : 0);
+    const hasPending = installmentReviews.some(function(item) {
+      return String(item[0]) !== reviewId && String(item[9] || "").toLowerCase() === "pending review";
+    });
+    const paymentStatus = totalApproved >= installmentAmount - 0.005
+      ? "Paid"
+      : totalApproved > 0 ? "Partially paid" : hasPending ? "Pending review" : "Pending";
+    const paymentDate = paymentStatus === "Paid" ? review[6] : payment.row[0];
+    paymentSheet.getRange(payment.rowNumber, 1, 1, 7).setValues([[
+      paymentDate, payment.row[1], payment.row[2], payment.row[3],
+      totalApproved > 0 || decision === "approve" ? "Bank transfer" : payment.row[4],
+      paymentStatus, payment.row[6]
+    ]]);
+    return { ok: true, status: review[9], paymentStatus: paymentStatus };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function tenantPaystackTransactionByReference_(reference) {
+  const sheet = tenantPaystackTransactionsSheet_();
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return null;
+  const rows = sheet.getRange(2, 1, lastRow - 1, TENANT_PAYSTACK_TRANSACTION_HEADERS.length).getValues();
+  for (let index = rows.length - 1; index >= 0; index--) {
+    if (String(rows[index][0]) === reference) {
+      return { sheet: sheet, row: rows[index], rowNumber: index + 2 };
+    }
+  }
+  return null;
+}
+
+function tenantPaymentDateKey_(value) {
+  if (value instanceof Date && !isNaN(value.getTime())) {
+    return Utilities.formatDate(value, Session.getScriptTimeZone(), "yyyy-MM-dd");
+  }
+  return String(value || "").trim();
+}
+
+function nextAnnualRentPaymentDate_(dateKey) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || ""));
+  if (!match) throw new Error("The rent payment due date is invalid.");
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 ||
+      date.getUTCDate() !== day) {
+    throw new Error("The rent payment due date is invalid.");
+  }
+  const nextYear = year + 1;
+  const nextDay = Math.min(day, new Date(Date.UTC(nextYear, month, 0)).getUTCDate());
+  return String(nextYear).padStart(4, "0") + "-" +
+    String(month).padStart(2, "0") + "-" + String(nextDay).padStart(2, "0");
+}
+
+function advanceTenantNextRentDate_(spreadsheet, tenantEmail, dueDate) {
+  const target = tenantSheetRowForEmail_(spreadsheet, tenantEmail);
+  let nextDate = tenantPaymentDateKey_(target.row[8]);
+  if (nextDate === dueDate) {
+    nextDate = nextAnnualRentPaymentDate_(dueDate);
+    target.sheet.getRange(target.rowNumber, 9).setValue(
+      Utilities.parseDate(nextDate, Session.getScriptTimeZone(), "yyyy-MM-dd")
+    );
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(nextDate)) {
+    ensureScheduledTenantRentPayment_(spreadsheet, target.row, nextDate);
+  }
+  return nextDate;
+}
+
+function ensureScheduledTenantRentPayment_(spreadsheet, tenant, dueDate) {
+  const tenantName = String(tenant[0] || "");
+  const property = String(tenant[3] || "").trim();
+  const amount = Number(tenant[6]);
+  if (!tenantName || !property || !Number.isFinite(amount) || amount <= 0) return;
+  const headers = ["Date", "Tenant", "Property", "Amount (NGN)", "Method", "Status", "Reference"];
+  const sheet = workspaceSheet_(spreadsheet, "Payments", headers);
+  const rows = workspaceSheetRows_(spreadsheet, "Payments", headers);
+  const alreadyExists = rows.some(function(row) {
+    return String(row[1] || "") === tenantName &&
+      String(row[2] || "") === property &&
+      tenantPaymentDateKey_(row[0]) === dueDate;
+  });
+  if (alreadyExists) return;
+  sheet.appendRow([
+    Utilities.parseDate(dueDate, Session.getScriptTimeZone(), "yyyy-MM-dd"),
+    tenantName, property, amount, "Paystack", "Scheduled", ""
+  ]);
+}
+
+function initializeTenantRentPayment_(data) {
+  const link = verifyTenantPortalToken_(data.token);
+  const tenantProfilePayment = data.paymentSource === "tenantProfile";
+  const paymentIndex = Number(data.paymentIndex);
+  if (!tenantProfilePayment && (String(data.paymentIndex == null ? "" : data.paymentIndex).trim() === "" ||
+      !Number.isSafeInteger(paymentIndex) || paymentIndex < 0)) {
+    throw new Error("Choose a valid rent payment.");
+  }
+  const spreadsheet = workspaceSpreadsheet_(link.accountId);
+  let workspace = readWorkspace_(spreadsheet);
+  let tenant = workspace.tenants.filter(function(record) {
+    return String(record[1] || "").trim().toLowerCase() === link.tenantEmail;
+  });
+  if (tenant.length !== 1 || !tenantNameIsUnique_(
+    tenantSheetRowForEmail_(spreadsheet, link.tenantEmail), String(tenant[0][0] || "")
+  )) {
+    throw new Error("This tenant portal is unavailable. Ask your landlord to check the tenant profile.");
+  }
+  const paystackSecret = configuredAccountPaystackSecret_(link.accountId);
+  let tenantName = String(tenant[0][0] || "");
+  let payments = workspace.payments.filter(function(payment) {
+    return String(payment[0] || "") === tenantName;
+  }).slice(-1000);
+  let payment;
+  const paymentSheet = workspaceSheet_(spreadsheet, "Payments", [
+    "Date", "Tenant", "Property", "Amount (NGN)", "Method", "Status", "Reference"
+  ]);
+  if (tenantProfilePayment) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      workspace = readWorkspace_(spreadsheet);
+      tenant = workspace.tenants.filter(function(record) {
+        return String(record[1] || "").trim().toLowerCase() === link.tenantEmail;
+      });
+      if (tenant.length !== 1 || !tenantNameIsUnique_(
+        tenantSheetRowForEmail_(spreadsheet, link.tenantEmail), String(tenant[0][0] || "")
+      )) {
+        throw new Error("This tenant portal is unavailable. Ask your landlord to check the tenant profile.");
+      }
+      tenantName = String(tenant[0][0] || "");
+      const propertyName = String(tenant[0][2] || "").trim();
+      const dueDate = tenantPaymentDateKey_(tenant[0][6]);
+      const dueDateValue = new Date(dueDate + "T00:00:00Z");
+      const amount = Number(tenant[0][5]);
+      if (!propertyName || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate) ||
+          isNaN(dueDateValue.getTime()) || dueDateValue.toISOString().slice(0, 10) !== dueDate) {
+        throw new Error("Your landlord needs to set a valid next payment date and property before you can pay rent.");
+      }
+      if (!Number.isFinite(amount) || amount <= 0 || !Number.isSafeInteger(Math.round(amount * 100)) ||
+          Math.round(amount * 100) <= 0) {
+        throw new Error("Your landlord needs to set a valid annual rent amount before you can pay rent.");
+      }
+      payments = workspace.payments.filter(function(record) {
+        return String(record[0] || "") === tenantName;
+      }).slice(-1000);
+      const currentInstallments = payments.filter(function(record) {
+        return String(record[1] || "") === propertyName &&
+          tenantPaymentDateKey_(record[2]) === dueDate;
+      });
+      if (currentInstallments.length > 1) {
+        throw new Error("This rent installment has duplicate payment records. Ask your landlord to review the Payments list.");
+      }
+      if (currentInstallments.length === 1) {
+        payment = currentInstallments[0];
+        if (String(payment[5] || "").trim().toLowerCase() === "paid") {
+          throw new Error("This rent installment has already been paid.");
+        }
+        if (Number(payment[3]) !== amount) {
+          throw new Error("The rent amount changed. Ask your landlord to update the payment record before checkout.");
+        }
+        if (String(payment[6] || "").trim()) {
+          throw new Error("A payment is already in progress for this rent installment.");
+        }
+      } else {
+        payment = [tenantName, propertyName, dueDate, amount, "Paystack", "Pending", ""];
+        paymentSheet.appendRow([
+          dueDate, tenantName, propertyName, amount, "Paystack", "Pending", ""
+        ]);
+      }
+    } finally {
+      lock.releaseLock();
+    }
+  } else {
+    payment = payments[paymentIndex];
+    if (!payment || String(payment[5] || "").trim().toLowerCase() === "paid") {
+      throw new Error("This rent payment is unavailable or has already been paid.");
+    }
+  }
+  const installmentReviews = workspace.rentTransferReviews.filter(function(review) {
+    return String(review[1] || "").trim().toLowerCase() === link.tenantEmail &&
+      String(review[2] || "") === String(payment[0] || "") &&
+      String(review[3] || "") === String(payment[1] || "") &&
+      tenantPaymentDateKey_(review[4]) === tenantPaymentDateKey_(payment[2]);
+  });
+  if (installmentReviews.some(function(review) {
+    return String(review[9] || "").trim().toLowerCase() === "pending review" ||
+      String(review[9] || "").trim().toLowerCase() === "approved";
+  })) {
+    throw new Error("A bank transfer receipt is pending review or has already been approved for this installment. Use the bank transfer option for any remaining balance to avoid duplicate payment.");
+  }
+  const amount = Number(payment[3]);
+  const amountKobo = Math.round(amount * 100);
+  if (!Number.isSafeInteger(amountKobo) || amountKobo <= 0) {
+    throw new Error("The landlord's rent record has an invalid payment amount.");
+  }
+
+  const rows = paymentSheet.getLastRow() < 2
+    ? []
+    : paymentSheet.getRange(2, 1, paymentSheet.getLastRow() - 1, 7).getValues();
+  const matches = rows.map(function(row, index) {
+    return { row: row, rowNumber: index + 2 };
+  }).filter(function(item) {
+    const row = item.row;
+    return String(row[1] || "") === tenantName &&
+      String(row[2] || "") === String(payment[1] || "") &&
+      tenantPaymentDateKey_(row[0]) === tenantPaymentDateKey_(payment[2]) &&
+      Number(row[3]) === amount &&
+      String(row[5] || "").trim().toLowerCase() !== "paid" &&
+      !String(row[6] || "").trim();
+  });
+  if (matches.length !== 1) {
+    throw new Error("This rent record could not be matched uniquely. Ask the landlord to review the Payments list.");
+  }
+
+  const reference = "clasten-rent-" + Utilities.getUuid().replace(/-/g, "");
+  const transaction = paystackApiRequestWithSecret_(paystackSecret, "/transaction/initialize", "post", {
+    email: link.tenantEmail,
+    amount: amountKobo,
+    currency: "NGN",
+    reference: reference,
+    callback_url: paystackCallbackUrl_(data),
+    metadata: {
+      tenantRentPayment: true,
+      accountId: link.accountId,
+      tenantEmail: link.tenantEmail,
+      property: String(payment[1] || ""),
+      dueDate: tenantPaymentDateKey_(payment[2])
+    }
+  });
+  if (!transaction || !transaction.authorization_url || transaction.reference !== reference) {
+    throw new Error("Paystack did not return a valid rent checkout session.");
+  }
+  if (String(matches[0].row[5] || "").trim().toLowerCase() === "scheduled") {
+    paymentSheet.getRange(matches[0].rowNumber, 6).setValue("Pending");
+  }
+  tenantPaystackTransactionsSheet_().appendRow([
+    reference, link.accountId, link.tenantEmail, tenantName,
+    String(payment[1] || ""), tenantPaymentDateKey_(payment[2]),
+    amountKobo, "initialized", new Date(), ""
+  ]);
+  return { ok: true, authorizationUrl: transaction.authorization_url, reference: reference };
+}
+
+function verifyTenantRentPayment_(data) {
+  const link = verifyTenantPortalToken_(data.token);
+  const reference = String(data.reference || "").trim();
+  return verifyTenantRentPaymentForAccount_(link.accountId, link.tenantEmail, reference);
+}
+
+function verifyTenantRentPaymentForAccount_(accountId, tenantEmail, reference) {
+  const link = {
+    accountId: String(accountId || ""),
+    tenantEmail: String(tenantEmail || "").trim().toLowerCase()
+  };
+  if (!/^clasten-rent-[A-Za-z0-9_-]{10,100}$/.test(reference)) {
+    throw new Error("The rent payment reference is invalid.");
+  }
+  const pending = tenantPaystackTransactionByReference_(reference);
+  if (!pending || String(pending.row[1]) !== link.accountId ||
+      String(pending.row[2]).trim().toLowerCase() !== link.tenantEmail) {
+    throw new Error("This rent payment could not be matched to this tenant.");
+  }
+  if (String(pending.row[7]) === "paid") {
+    const spreadsheet = workspaceSpreadsheet_(link.accountId);
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      const nextPaymentDate = advanceTenantNextRentDate_(
+        spreadsheet, link.tenantEmail, String(pending.row[5] || "")
+      );
+      return { ok: true, paid: true, nextPaymentDate: nextPaymentDate };
+    } finally {
+      lock.releaseLock();
+    }
+  }
+
+  const payment = paystackApiRequestWithSecret_(
+    configuredAccountPaystackSecret_(link.accountId),
+    "/transaction/verify/" + encodeURIComponent(reference),
+    "get",
+    null
+  );
+  let metadata = payment && payment.metadata || {};
+  if (typeof metadata === "string") {
+    try { metadata = JSON.parse(metadata); }
+    catch (_) { throw new Error("Paystack returned invalid rent payment details."); }
+  }
+  if (!payment || payment.status !== "success" ||
+      String(payment.reference || "") !== reference ||
+      String(payment.currency || "") !== "NGN" ||
+      Number(payment.amount) !== Number(pending.row[6]) ||
+      String(payment.customer && payment.customer.email || "").trim().toLowerCase() !== link.tenantEmail ||
+      metadata.tenantRentPayment !== true ||
+      String(metadata.accountId || "") !== link.accountId ||
+      String(metadata.tenantEmail || "").trim().toLowerCase() !== link.tenantEmail ||
+      String(metadata.property || "") !== String(pending.row[4] || "") ||
+      String(metadata.dueDate || "") !== String(pending.row[5] || "")) {
+    throw new Error("Paystack has not confirmed this rent payment.");
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const latest = tenantPaystackTransactionByReference_(reference);
+    if (!latest || String(latest.row[1]) !== link.accountId ||
+        String(latest.row[2]).trim().toLowerCase() !== link.tenantEmail) {
+      throw new Error("This rent payment could not be matched to this tenant.");
+    }
+    const spreadsheet = workspaceSpreadsheet_(link.accountId);
+    if (String(latest.row[7]) === "paid") {
+      const nextPaymentDate = advanceTenantNextRentDate_(
+        spreadsheet, link.tenantEmail, String(latest.row[5] || "")
+      );
+      return { ok: true, paid: true, nextPaymentDate: nextPaymentDate };
+    }
+    const paymentSheet = workspaceSheet_(spreadsheet, "Payments", [
+      "Date", "Tenant", "Property", "Amount (NGN)", "Method", "Status", "Reference"
+    ]);
+    const rows = paymentSheet.getLastRow() < 2
+      ? []
+      : paymentSheet.getRange(2, 1, paymentSheet.getLastRow() - 1, 7).getValues();
+    const matches = rows.map(function(row, index) {
+      return { row: row, rowNumber: index + 2 };
+    }).filter(function(item) {
+      const row = item.row;
+      return String(row[1] || "") === String(latest.row[3]) &&
+        String(row[2] || "") === String(latest.row[4]) &&
+        tenantPaymentDateKey_(row[0]) === String(latest.row[5]) &&
+        Math.round(Number(row[3]) * 100) === Number(latest.row[6]);
+    });
+    if (matches.length !== 1) {
+      throw new Error("The landlord's rent record changed during checkout. Contact the landlord before trying again.");
+    }
+    const paymentRow = matches[0];
+    if (String(paymentRow.row[5] || "").trim().toLowerCase() === "paid") {
+      if (String(paymentRow.row[6] || "") === reference) {
+        const nextPaymentDate = advanceTenantNextRentDate_(
+          spreadsheet, link.tenantEmail, String(latest.row[5] || "")
+        );
+        latest.sheet.getRange(latest.rowNumber, 8, 1, 3)
+          .setValues([["paid", latest.row[8], new Date()]]);
+        return { ok: true, paid: true, nextPaymentDate: nextPaymentDate };
+      }
+      throw new Error("The rent record has already been marked paid using another method.");
+    }
+    const paidAt = new Date();
+    paymentSheet.getRange(paymentRow.rowNumber, 1, 1, 7).setValues([[
+      paidAt, paymentRow.row[1], paymentRow.row[2], paymentRow.row[3],
+      "Paystack", "Paid", reference
+    ]]);
+    const nextPaymentDate = advanceTenantNextRentDate_(
+      spreadsheet, link.tenantEmail, String(latest.row[5] || "")
+    );
+    latest.sheet.getRange(latest.rowNumber, 8, 1, 3)
+      .setValues([["paid", latest.row[8], paidAt]]);
+    return { ok: true, paid: true, nextPaymentDate: nextPaymentDate };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function loadTenantPortal_(data) {
@@ -1292,7 +2212,7 @@ function loadTenantPortal_(data) {
 function tenantSheetRowForEmail_(spreadsheet, email) {
   const headers = [
     "Tenant name", "Email", "Phone", "Property", "Unit", "Lease status",
-    "Rent (NGN)", "Notes", "Next payment date"
+    "Annual rent (NGN)", "Notes", "Next payment date"
   ];
   const sheet = workspaceSheet_(spreadsheet, "Tenants", headers);
   const lastRow = sheet.getLastRow();
@@ -1851,6 +2771,156 @@ function sendMaintenanceStatusEmails_(notifications) {
   });
 }
 
+function preserveVerifiedTenantRentPayments_(spreadsheet, accountId, payments, tenants) {
+  const transactionSheet = tenantPaystackTransactionsSheet_();
+  const lastRow = transactionSheet.getLastRow();
+  const existingWorkspace = readWorkspace_(spreadsheet);
+  const existingPayments = existingWorkspace.payments;
+  const transactions = lastRow < 2
+    ? []
+    : transactionSheet.getRange(
+      2, 1, lastRow - 1, TENANT_PAYSTACK_TRANSACTION_HEADERS.length
+    ).getValues();
+  transactions.forEach(function(transaction) {
+    if (String(transaction[1] || "") !== String(accountId) ||
+        String(transaction[7] || "").trim().toLowerCase() !== "paid") return;
+    const currentTenant = existingWorkspace.tenants.find(function(tenant) {
+      return String(tenant[1] || "").trim().toLowerCase() ===
+        String(transaction[2] || "").trim().toLowerCase();
+    });
+    const incomingTenant = tenants.find(function(tenant) {
+      return String(tenant[1] || "").trim().toLowerCase() ===
+        String(transaction[2] || "").trim().toLowerCase();
+    });
+    if (currentTenant && incomingTenant &&
+        tenantPaymentDateKey_(incomingTenant[8]) === String(transaction[5] || "") &&
+        tenantPaymentDateKey_(currentTenant[6]) !== String(transaction[5] || "")) {
+      incomingTenant[8] = currentTenant[6];
+    }
+    const reference = String(transaction[0] || "");
+    const authoritative = existingPayments.find(function(payment) {
+      return String(payment[6] || "") === reference &&
+        String(payment[5] || "").trim().toLowerCase() === "paid";
+    });
+    const paymentRow = authoritative
+      ? [authoritative[2], authoritative[0], authoritative[1], authoritative[3],
+        authoritative[4], authoritative[5], authoritative[6]]
+      : [transaction[9] || transaction[8], transaction[3], transaction[4],
+        Number(transaction[6]) / 100, "Paystack", "Paid", reference];
+    const matchingIndices = payments.map(function(payment, index) {
+      return { payment: payment, index: index };
+    }).filter(function(entry) {
+      const payment = entry.payment;
+      return String(payment[1] || "") === String(transaction[3] || "") &&
+        String(payment[2] || "") === String(transaction[4] || "") &&
+        tenantPaymentDateKey_(payment[0]) === String(transaction[5] || "");
+    });
+    const exactMatches = matchingIndices.filter(function(entry) {
+      return Math.round(Number(entry.payment[3]) * 100) === Number(transaction[6]);
+    });
+    const target = exactMatches.length === 1
+      ? exactMatches[0]
+      : matchingIndices.length === 1 ? matchingIndices[0] : null;
+    const existingReferenceIndex = payments.findIndex(function(payment) {
+      return String(payment[6] || "") === reference;
+    });
+    if (existingReferenceIndex !== -1) {
+      payments[existingReferenceIndex] = paymentRow;
+    } else if (target) {
+      payments[target.index] = paymentRow;
+    } else {
+      payments.push(paymentRow);
+    }
+    if (currentTenant) {
+      const nextDate = tenantPaymentDateKey_(currentTenant[6]);
+      const scheduledPayment = existingPayments.find(function(payment) {
+        return String(payment[0] || "") === String(currentTenant[0] || "") &&
+          String(payment[1] || "") === String(currentTenant[2] || "") &&
+          tenantPaymentDateKey_(payment[2]) === nextDate &&
+          String(payment[4] || "").trim().toLowerCase() === "paystack";
+      });
+      if (scheduledPayment) {
+        const scheduledRow = [
+          scheduledPayment[2], scheduledPayment[0], scheduledPayment[1],
+          scheduledPayment[3], scheduledPayment[4], scheduledPayment[5], scheduledPayment[6]
+        ];
+        const scheduledIndex = payments.findIndex(function(payment) {
+          return String(payment[1] || "") === String(currentTenant[0] || "") &&
+            String(payment[2] || "") === String(currentTenant[2] || "") &&
+            tenantPaymentDateKey_(payment[0]) === nextDate;
+        });
+        if (scheduledIndex === -1) payments.push(scheduledRow);
+        else payments[scheduledIndex] = scheduledRow;
+      }
+    }
+  });
+  const transferGroups = {};
+  existingWorkspace.rentTransferReviews.forEach(function(review) {
+    const status = String(review[9] || "").trim().toLowerCase();
+    if (["approved", "pending review", "incomplete"].indexOf(status) === -1) return;
+    const key = [
+      String(review[1] || "").trim().toLowerCase(),
+      String(review[3] || ""),
+      tenantPaymentDateKey_(review[4])
+    ].join("|");
+    if (!transferGroups[key]) transferGroups[key] = {
+      tenantEmail: String(review[1] || "").trim().toLowerCase(),
+      tenantName: String(review[2] || ""),
+      property: String(review[3] || ""),
+      dueDate: tenantPaymentDateKey_(review[4]),
+      approved: 0,
+      pending: false
+    };
+    if (status === "approved") transferGroups[key].approved += Number(review[5] || 0);
+    else if (status === "pending review") transferGroups[key].pending = true;
+  });
+  Object.keys(transferGroups).forEach(function(key) {
+    const group = transferGroups[key];
+    const currentPayment = existingPayments.find(function(payment) {
+      return String(payment[0] || "") === group.tenantName &&
+        String(payment[1] || "") === group.property &&
+        tenantPaymentDateKey_(payment[2]) === group.dueDate;
+    });
+    const tenant = tenants.find(function(record) {
+      return String(record[1] || "").trim().toLowerCase() === group.tenantEmail;
+    });
+    const currentTenant = existingWorkspace.tenants.find(function(record) {
+      return String(record[1] || "").trim().toLowerCase() === group.tenantEmail;
+    });
+    const amount = Number(currentPayment && currentPayment[3] ||
+      tenant && tenant[5] || currentTenant && currentTenant[5]);
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    const paidByOtherMethod = currentPayment &&
+      String(currentPayment[5] || "").trim().toLowerCase() === "paid" &&
+      String(currentPayment[4] || "").trim().toLowerCase() !== "bank transfer";
+    const status = paidByOtherMethod ? currentPayment[5]
+      : group.approved >= amount - 0.005
+        ? "Paid"
+        : group.approved > 0 ? "Partially paid"
+          : group.pending ? "Pending review" : "Pending";
+    const row = currentPayment && paidByOtherMethod
+      ? [currentPayment[2], currentPayment[0], currentPayment[1], currentPayment[3],
+        currentPayment[4], currentPayment[5], currentPayment[6]]
+      : currentPayment
+      ? [currentPayment[2], currentPayment[0], currentPayment[1], currentPayment[3],
+        "Bank transfer", status, currentPayment[6]]
+      : [group.dueDate, group.tenantName, group.property, amount, "Bank transfer", status, ""];
+    const matches = payments.map(function(payment, index) {
+      return { payment: payment, index: index };
+    }).filter(function(entry) {
+      return String(entry.payment[0] || "") === group.tenantName &&
+        String(entry.payment[1] || "") === group.property &&
+        tenantPaymentDateKey_(entry.payment[2]) === group.dueDate;
+    });
+    if (matches.length > 1) {
+      throw new Error("A rent installment with bank transfer receipts has duplicate payment records.");
+    }
+    if (matches.length === 1) payments[matches[0].index] = row;
+    else payments.push(row);
+  });
+  return { payments: payments, tenants: tenants };
+}
+
 function saveWorkspace_(data) {
   const session = verifySession_(data);
   requireWorkspaceWriteAccess_(session);
@@ -1896,9 +2966,9 @@ function saveWorkspace_(data) {
     return [record[0], record[1], record[2], record[3], record[4], "", record[5]]
       .map(workspaceCellValue_);
   });
-  const payments = workspaceRecords_(workspace, "payments", 20000).map(function(record) {
+  let payments = workspaceRecords_(workspace, "payments", 20000).map(function(record) {
     if (!Array.isArray(record) || record.length < 6) throw new Error("A payment record is invalid.");
-    return [record[2], record[0], record[1], record[3], record[4], record[5], ""]
+    return [record[2], record[0], record[1], record[3], record[4], record[5], record[6] || ""]
       .map(workspaceCellValue_);
   });
   const maintenance = workspaceRecords_(workspace, "maintenance", 10000).map(function(record) {
@@ -1930,11 +3000,13 @@ function saveWorkspace_(data) {
   if (!sourceSettings || typeof sourceSettings !== "object" || Array.isArray(sourceSettings)) {
     throw new Error("Workspace settings are invalid.");
   }
-  const settingNames = ["business", "owner", "email", "phone", "address"];
+  const settingNames = session.user.accountType === "landlord"
+    ? ["business", "owner", "email", "phone", "address", "bankName",
+      "bankAccountName", "bankAccountNumber"]
+    : ["business", "owner", "email", "phone", "address"];
   const settings = settingNames.map(function(key) {
     return [workspaceCellValue_(key), workspaceCellValue_(sourceSettings[key])];
   });
-
   const lock = LockService.getScriptLock();
   let maintenanceStatusUpdates = { updates: [], warnings: [] };
   lock.waitLock(10000);
@@ -1942,6 +3014,11 @@ function saveWorkspace_(data) {
     const spreadsheet = workspaceSpreadsheet_(session.user.id);
     const existingWorkspace = readWorkspace_(spreadsheet);
     enforceWorkspacePlanLimits_(session.user, workspace, existingWorkspace);
+    const preservedRentData = preserveVerifiedTenantRentPayments_(
+      spreadsheet, session.user.id, payments, tenants
+    );
+    payments = preservedRentData.payments;
+    tenants = preservedRentData.tenants;
     if (session.user.accountType === "landlord") {
       maintenanceStatusUpdates = maintenanceStatusNotifications_(
         existingWorkspace.maintenance, maintenance, tenants
@@ -1952,13 +3029,13 @@ function saveWorkspace_(data) {
       : { rollback: function() { return []; } };
     try {
       writeWorkspaceSheet_(spreadsheet, "Properties", [
-        "Property name", "Address", "Units", "Occupied units", "Monthly rent (NGN)", "Image URL", "Notes"
+        "Property name", "Address", "Units", "Occupied units", "Annual rent (NGN)", "Image URL", "Notes"
       ], properties);
       writeWorkspaceSheet_(spreadsheet, "Tenants", [
-        "Tenant name", "Email", "Phone", "Property", "Unit", "Lease status", "Rent (NGN)", "Notes", "Next payment date"
+        "Tenant name", "Email", "Phone", "Property", "Unit", "Lease status", "Annual rent (NGN)", "Notes", "Next payment date"
       ], tenants);
       writeWorkspaceSheet_(spreadsheet, "Leases", [
-        "Tenant", "Property", "Start date", "End date", "Rent (NGN)", "Deposit (NGN)", "Status"
+        "Tenant", "Property", "Start date", "End date", "Annual rent (NGN)", "Deposit (NGN)", "Status"
       ], leases);
       writeWorkspaceSheet_(spreadsheet, "Payments", [
         "Date", "Tenant", "Property", "Amount (NGN)", "Method", "Status", "Reference"
@@ -1997,10 +3074,66 @@ function saveWorkspace_(data) {
   };
 }
 
+function saveLandlordBankTransferDetails_(data) {
+  const session = verifySession_(data);
+  requireWorkspaceWriteAccess_(session);
+  if (session.user.accountType !== "landlord") {
+    throw new Error("Bank transfer details can only be configured in a Landlord workspace.");
+  }
+
+  const bankTransferDetails = {
+    bankName: String(data.bankName || "").trim(),
+    bankAccountName: String(data.bankAccountName || "").trim(),
+    bankAccountNumber: String(data.bankAccountNumber || "").trim()
+  };
+  const hasAnyDetails = bankTransferDetails.bankName ||
+    bankTransferDetails.bankAccountName || bankTransferDetails.bankAccountNumber;
+  if (hasAnyDetails &&
+      (!bankTransferDetails.bankName || !bankTransferDetails.bankAccountName ||
+       !bankTransferDetails.bankAccountNumber)) {
+    throw new Error("Enter a bank name, account name, and account number together.");
+  }
+  if (bankTransferDetails.bankName.length > 80 ||
+      bankTransferDetails.bankAccountName.length > 120 ||
+      bankTransferDetails.bankAccountNumber.length > 40) {
+    throw new Error("One or more bank transfer details exceed the allowed length.");
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const spreadsheet = workspaceSpreadsheet_(session.user.id);
+    const settings = readWorkspace_(spreadsheet).settings;
+    Object.assign(settings, bankTransferDetails);
+    const settingNames = [
+      "business", "owner", "email", "phone", "address",
+      "bankName", "bankAccountName", "bankAccountNumber"
+    ];
+    writeWorkspaceSheet_(spreadsheet, "Settings", ["Setting", "Value"],
+      settingNames.map(function(key) {
+        return [workspaceCellValue_(key), workspaceCellValue_(settings[key])];
+      }));
+  } finally {
+    lock.releaseLock();
+  }
+  return {
+    ok: true,
+    bankTransferDetails: hasAnyDetails ? {
+      bankName: bankTransferDetails.bankName,
+      accountName: bankTransferDetails.bankAccountName,
+      accountNumber: bankTransferDetails.bankAccountNumber
+    } : null
+  };
+}
+
 function paystackApiRequest_(path, method, payload) {
+  return paystackApiRequestWithSecret_(configuredPaystackSecret_(), path, method, payload);
+}
+
+function paystackApiRequestWithSecret_(secret, path, method, payload) {
   const options = {
     method: method,
-    headers: { Authorization: "Bearer " + configuredPaystackSecret_() },
+    headers: { Authorization: "Bearer " + secret },
     muteHttpExceptions: true
   };
   if (payload) {
@@ -2059,9 +3192,9 @@ function initializePaystackPayment_(data) {
   if (user.row[8] === "active" && portalAccessAllowed_(session.user)) {
     throw new Error("This account already has an active subscription.");
   }
-  const amount = interval === "yearly" ? plans[plan].yearlyPrice : plans[plan].monthlyPrice;
-  const amountKobo = amount * 100;
-  if (!Number.isSafeInteger(amountKobo)) throw new Error("The configured plan price is too large for Paystack.");
+  const amountKobo = interval === "yearly"
+    ? plans[plan].yearlyAmountKobo
+    : plans[plan].monthlyAmountKobo;
   const reference = "clasten-" + Utilities.getUuid().replace(/-/g, "");
   const transaction = paystackApiRequest_("/transaction/initialize", "post", {
     email: session.user.email,
@@ -2221,9 +3354,9 @@ function createUserSpreadsheet_(row) {
     Deals: ["Listing", "Client", "Deal type", "Amount (NGN)", "Stage", "Close date", "Commission (NGN)"],
     Settings: ["Setting", "Value"]
   } : {
-    Properties: ["Property name", "Address", "Units", "Occupied units", "Monthly rent (NGN)", "Image URL", "Notes"],
-    Tenants: ["Tenant name", "Email", "Phone", "Property", "Unit", "Lease status", "Rent (NGN)", "Notes"],
-    Leases: ["Tenant", "Property", "Start date", "End date", "Rent (NGN)", "Deposit (NGN)", "Status"],
+    Properties: ["Property name", "Address", "Units", "Occupied units", "Annual rent (NGN)", "Image URL", "Notes"],
+    Tenants: ["Tenant name", "Email", "Phone", "Property", "Unit", "Lease status", "Annual rent (NGN)", "Notes"],
+    Leases: ["Tenant", "Property", "Start date", "End date", "Annual rent (NGN)", "Deposit (NGN)", "Status"],
     Payments: ["Date", "Tenant", "Property", "Amount (NGN)", "Method", "Status", "Reference"],
     Maintenance: ["Request", "Property", "Priority", "Tenant", "Status", "Submitted", "Details"],
     Documents: ["Document name", "Type", "Related property / tenant", "Date", "File URL", "Notes"],
